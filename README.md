@@ -10,9 +10,10 @@ its own access-token login; no separate AI API key is required.
 
 ## Screenshots
 
-Actual app captures from a public demo conversation, using a phone-sized browser and
-an iPhone simulator. The demo opens a public page, runs browser tools, renders an
-interactive HTML diagram, and accepts a queued message through **Steer instead**.
+Actual app-only captures from a public demo conversation, using a phone-sized browser.
+Device status bars and browser address bars are omitted. The demo opens a public page,
+runs browser tools, renders an interactive HTML diagram, and accepts a queued message
+through **Steer instead**.
 Click any image to view it at full size.
 
 <table>
@@ -22,9 +23,9 @@ Click any image to view it at full size.
     <th>Visual source</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/code-response.png"><img src="docs/screenshots/code-response.png" width="240" alt="TypeScript response in a compact D2Coding code block above an interactive diagram"></a></td>
-    <td><a href="docs/screenshots/visual-preview.png"><img src="docs/screenshots/visual-preview.png" width="240" alt="HTML workflow diagram with Browse highlighted after tapping its next-step button"></a></td>
-    <td><a href="docs/screenshots/visual-source.png"><img src="docs/screenshots/visual-source.png" width="240" alt="HTML visual switched to its source with a Preview button"></a></td>
+    <td><a href="docs/screenshots/code-response.jpg"><img src="docs/screenshots/code-response.jpg" width="240" alt="TypeScript response in a compact D2Coding code block above an interactive diagram"></a></td>
+    <td><a href="docs/screenshots/visual-preview.jpg"><img src="docs/screenshots/visual-preview.jpg" width="240" alt="HTML workflow diagram with Browse highlighted after tapping its next-step button"></a></td>
+    <td><a href="docs/screenshots/visual-source.jpg"><img src="docs/screenshots/visual-source.jpg" width="240" alt="HTML visual switched to its source with a Preview button"></a></td>
   </tr>
   <tr>
     <th>Tool activity</th>
@@ -32,7 +33,7 @@ Click any image to view it at full size.
     <th>Edit a queued message</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/tool-activity.png"><img src="docs/screenshots/tool-activity.png" width="240" alt="Expanded browser actions showing completed steps and technical details"></a></td>
+    <td><a href="docs/screenshots/tool-activity.jpg"><img src="docs/screenshots/tool-activity.jpg" width="240" alt="Expanded browser actions showing completed steps and technical details"></a></td>
     <td><a href="docs/screenshots/queue-steering.jpg"><img src="docs/screenshots/queue-steering.jpg" width="240" alt="Queued message menu with Edit message, Steer instead, and Cancel message"></a></td>
     <td><a href="docs/screenshots/queue-edit.jpg"><img src="docs/screenshots/queue-edit.jpg" width="240" alt="Queued message being edited inline with Cancel and Save controls"></a></td>
   </tr>
@@ -42,9 +43,9 @@ Click any image to view it at full size.
     <th>Model picker</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/conversation-drawer.png"><img src="docs/screenshots/conversation-drawer.png" width="240" alt="Drawer searching for the pinned public README demo conversation"></a></td>
-    <td><a href="docs/screenshots/conversation-menu.png"><img src="docs/screenshots/conversation-menu.png" width="240" alt="Conversation menu with pin, rename, share, copy link, and copy session ID"></a></td>
-    <td><a href="docs/screenshots/model-picker.png"><img src="docs/screenshots/model-picker.png" width="240" alt="Model selection sheet with providers and reasoning effort"></a></td>
+    <td><a href="docs/screenshots/conversation-drawer.jpg"><img src="docs/screenshots/conversation-drawer.jpg" width="240" alt="Drawer searching for the public README demo conversation"></a></td>
+    <td><a href="docs/screenshots/conversation-menu.jpg"><img src="docs/screenshots/conversation-menu.jpg" width="240" alt="Conversation menu with pin, rename, share, copy link, and copy session ID"></a></td>
+    <td><a href="docs/screenshots/model-picker.jpg"><img src="docs/screenshots/model-picker.jpg" width="240" alt="Model selection dialog with providers and reasoning effort"></a></td>
   </tr>
   <tr>
     <th>Browser picture-in-picture</th>
@@ -52,9 +53,9 @@ Click any image to view it at full size.
     <th>Connection and notifications</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/browser-pip.png"><img src="docs/screenshots/browser-pip.png" width="240" alt="Live browser preview at the upper right of the conversation"></a></td>
-    <td><a href="docs/screenshots/browser-sheet.png"><img src="docs/screenshots/browser-sheet.png" width="240" alt="Browser sheet showing the page title, URL, preview, and Open in your browser action"></a></td>
-    <td><a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="240" alt="Settings showing bridge and browser connection status and Home Screen notification guidance"></a></td>
+    <td><a href="docs/screenshots/browser-pip.jpg"><img src="docs/screenshots/browser-pip.jpg" width="240" alt="Live browser preview beside completed browser actions"></a></td>
+    <td><a href="docs/screenshots/browser-sheet.jpg"><img src="docs/screenshots/browser-sheet.jpg" width="240" alt="Browser sheet showing the page title, URL, preview, and Open in your browser action"></a></td>
+    <td><a href="docs/screenshots/settings.jpg"><img src="docs/screenshots/settings.jpg" width="240" alt="Settings dialog showing connection and notification status"></a></td>
   </tr>
 </table>
 
@@ -83,15 +84,41 @@ Click any image to view it at full size.
 
 - Live streamed responses, searchable and virtualized history, Markdown,
   compact D2Coding code blocks, linked citations, and expandable tool activity.
-- Interactive HTML visuals with preview/source switching and image attachments.
+- Interactive HTML visuals with preview/source switching, image zoom/pan, and
+  file attachments. Browse conversation outputs and project files, preview
+  documents and source, and rename or delete files within the permitted roots.
 - Model, provider, and reasoning-effort selection.
 - Follow-up queue with **Edit message**, **Steer instead**, and **Cancel message**.
+  It shares Aside's native queue and follows its queue/steer preference.
   Stopping a response pauses its queue until resumed.
+- Message menus offer copy, edit sent messages, branch, quote into the composer,
+  start a side chat, and jump to an earlier turn. Long-press opens the menu on
+  phones; releasing the touch keeps it open.
+- Native approval, confirmation, and question prompts; task progress, outputs,
+  and subagent status/model/duration. Subagents use Aside's eight-color icons
+  consistently in activity and agent lists.
 - Automatically updated browser tabs, a preview sheet, and a draggable PiP that
   remembers its position. Previews can be expanded, zoomed, panned, and dismissed
-  with a gesture; pages can also open in your own browser.
-- Pin, rename, share, delete, and copy conversation links or session IDs.
+  with a gesture; pages can also open in your own browser. Live frames, page
+  clicks, scrolling, typing, navigation, history, and bookmarks are available
+  from the browser sheet.
+- Pin, rename, share, archive, delete, mark read/unread, move to a project, and
+  copy conversation links or session IDs. Pins and read state sync with Aside.
   Pins appear first; other conversations sort by their latest activity.
+- Recent conversations with **Show all**, using Aside's ordinary-chat visibility
+  rules. Subagents and temporary CLI sessions stay out of the ordinary list.
+  Search covers conversation history; Show all also offers project, status,
+  archive, and ordering filters. Running chats show activity indicators;
+  unread completed chats show dots.
+- New incognito and project conversations, plus tab, file, folder, and skill
+  references in the composer. Dictation is offered where the browser supports it.
+- **Settings → Workspace** connects projects and project instructions,
+  routines and run history, memory, context awareness, installed skills,
+  MCP connections and tool permissions, custom providers, account/devices,
+  and native preferences. Controls follow the connected daemon's capabilities.
+- Browser lists switch between **Chat tabs** (including tabs owned by its child
+  agents) and **Show all** (web tabs in the conversation's browser window).
+  Sleeping tabs stay visible with their state.
 - Conversation deep links, last-conversation restoration, and notifications that
   open the matching conversation.
 - Theme presets (System, Light, Dark, Linear dark), a user `theme.css` override,
@@ -1199,7 +1226,7 @@ service alone leaves Aside and conversation data intact.
 | `/api/web-token` gives 401/403 without Access | Expected before manual login. Do not “fix” it by making the proxy pretend the request is localhost. |
 | Remote `/api/web-token` returns a token without login | Remove public access immediately. Fix Host/client rewriting, add the non-Access bootstrap block, and rotate the exposed token before reopening. |
 | Cookie/WebSocket auth fails behind a proxy | Preserve Host, `Authorization`, cookies, and `X-Forwarded-Proto: https`; trust only the actual proxy peer. Check `/ws` returns 101 after login. |
-| “Reconnecting…” or responses stop updating | Check WebSocket upgrade headers and idle timeouts. Exclude API/WS from caching; use the Nginx upgrade configuration above. Bridge heartbeat is 20 seconds. |
+| Connection activity indicator keeps spinning or responses stop updating | Check WebSocket upgrade headers and idle timeouts. Exclude API/WS from caching; use the Nginx upgrade configuration above. Bridge heartbeat is 20 seconds. |
 | Bridge reachable, Browser unavailable | Open Aside and the matching signed-in browser profile. Check account/path alignment and run an actual browser task; daemon health is insufficient. |
 | New conversation fails / wrong account's history | Verify `ASIDE_ACCOUNT`, `ASIDE_USER_DIR`, CLI authentication, and selected profile. Do not delete sessions or rotate the bridge token to repair a profile connection. |
 | A browser window closes or changes mode | Reopen the intended profile/window in Aside and retry. The bridge can repair some stale bindings, but cannot operate a profile that is unavailable. |
@@ -1244,6 +1271,10 @@ an HTTP 200 from the UI or `/api/health` as the entire test.
 | Browser | Agent opens a public test page; title, sheet, and PiP preview update; “Open in your browser” opens the URL |
 | Content | Code stays within its block; an HTML visual renders; uploaded image opens and can zoom/pan |
 | History controls | Pin and rename survive reload; drawer sorts unpinned chats by latest activity |
+| Native session controls | Archive/read state sync with Aside; a side chat opens separately; sent-message edit and branch target the selected turn |
+| Agent interaction | Approval/question controls resume the correct session; tasks, outputs, and colored child agents update without moving the composer |
+| Files and context | Uploaded files reach the agent; output previews open; files cannot escape their permitted root through a path or symlink |
+| Workspace | Connected sections load; a project chat inherits its project; preference changes reach the native app and queue behavior |
 | Phone layout | Keyboard/send, multiline drafts, anchored header/composer, and long responses do not cause horizontal page overflow |
 | Notification | While away from the Home Screen app, a completed reply produces its answer preview; tapping opens that conversation |
 | Services | After user login or a controlled service restart, bridge and selected proxy/tunnel recover without a manual terminal |
@@ -1265,9 +1296,13 @@ protected app after completing that gateway's login.
 
 ## Development and architecture
 
+The [SMURF test guide](tests/README.md) maps current features to logic, backend,
+production smoke, and Chromium/mobile WebKit checks, including failure and
+recovery cases. Install the browser runtimes once before the aggregate suite:
+
 ```bash
 npm ci
-npm run build
+npx playwright install chromium webkit
 npm test
 .venv/bin/python server.py
 ```
@@ -1287,15 +1322,69 @@ npm run dev
 Open `http://127.0.0.1:5173`. Vite proxies API and WebSocket requests to port 8800.
 Use the production build/HTTPS hosting route for Home Screen and push checks.
 
-The frontend uses React, TypeScript, StyleX, React Compiler, and Vite. Source is
+The frontend uses React, TypeScript, StyleX, React Compiler, Base UI, and Vite. Source is
 in `web/src`; Python serves `web/dist`. Message rendering loads on demand; the
 browser panel is included with the app shell.
+
+Base UI dialogs handle conversation renaming and deletion, model selection,
+settings, and tab opening and closing. They stay centered on phones, including
+above the keyboard. Browser browsing and media previews use sheets. Action buttons
+share secondary, primary, and destructive variants of Base UI Button.
 
 The bridge uses Aside's installed CLI, a persistent MCP browser REPL, PTY-backed
 agent runs, the local daemon, and session files. Intermediate messages stream
 from `messages.jsonl` rather than waiting for a final CLI answer. Conversations
 are stored under the configured Aside user directory; uploads go there so the
 agent can read them within Aside's permitted roots.
+
+Conversation visibility and titles come from `sessions.listPreviewItems`, the
+same daemon query used by Aside's chat list. Disk messages supply activity times
+and previews for those visible conversations. The sidebar starts with pinned
+chats and the number of recent unpinned chats configured in Aside (three by
+default); **Show all** expands the virtualized list. Search queries native
+conversation history, including message content. Archived conversations stay
+hidden by default and can be selected explicitly in Show all. Internal child
+sessions remain available through their parent conversation's agent list.
+
+Authenticated `/api/native` routes use the installed daemon's session, queue,
+project, workspace, and browser contracts. Approvals, questions, branches,
+side chats, pins, and read state therefore use the same underlying sessions as
+the native app. File routes enforce canonical roots and reject escaping
+symlinks; active file previews are sandboxed. Workspace responses remove
+credentials, and provider/MCP secrets are write-only in forms.
+
+Browser previews stream JPEG frames with polling fallback; they are not a
+remote video/audio stream. Direct controls operate on the conversation's bound
+browser page. Native history, bookmarks, and tab-group information come from
+the matching browser profile.
+
+### Native integration boundaries
+
+The implementation was compared with Aside `1.26.1010.2149`. These native-only
+operations still require Aside on the Mac because the installed daemon or
+extension does not expose an applicable remote operation:
+
+- Granting macOS context-awareness permissions, switching accounts/browser
+  profiles, signing out the bridge's current device, or changing the avatar.
+- Completing provider/MCP browser OAuth callbacks, managing subscriptions,
+  and native Vault/Inbox screens.
+- Reordering or automatically organizing browser tabs through restricted
+  extension operations, capturing native tab video/audio, and restoring an
+  archived project.
+- Running project/incognito creation through a remote-host CLI connection;
+  these creation paths currently require the local signed daemon.
+
+Installed skills can be read, imported, edited, toggled, and copied for
+customization. A remote skill marketplace is not exposed. Browser references
+and composer context are sent as readable references rather than native binary
+attachment metadata. Multi-key preference changes roll back on a failed write;
+the native daemon does not provide a transaction that isolates simultaneous
+changes made by another client.
+
+Chat tabs use `sessions.tabs.list` so the parent chat includes its child agents'
+owned tabs. Closed targets are omitted. **Show all** follows the browser window's
+tab order and excludes browser-internal pages and Aside extension pages. It does
+not mix tabs from other windows into the current conversation's browser list.
 
 These integrations rely on Aside's internal behavior rather than a stable
 public server API. The bridge uses the installed signed CLI to authorize daemon

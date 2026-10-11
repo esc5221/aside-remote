@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import type { UseChat } from './types';
-import { ICON_STROKE, CloseButton, styles as ui } from './ui';
+import { ICON_STROKE, styles as ui } from './ui';
+import { Button } from './Button';
 import { tokens } from './tokens.stylex';
 import { formatRequestError } from './errors';
 import { TEXT_SIZES, THEMES, FONT_STORAGE_KEY, applyFont, loadFont, type Theme, type FontOption } from './theme';
@@ -12,7 +13,7 @@ import { parseHealth } from './responses';
 
 type Health = ReturnType<typeof parseHealth>;
 
-export function Settings({ chat, onClose, notify, notifications, theme, onThemeChange, textSize, onTextSizeChange }: { chat: UseChat; onClose: () => void; notify: (text: string, kind?: 'error' | 'success') => void; notifications: PushNotifications; theme: Theme; onThemeChange: (theme: Theme) => void; textSize: number; onTextSizeChange: (size: number) => void }) {
+export function Settings({ chat, onClose, notify, notifications, theme, onThemeChange, textSize, onTextSizeChange, onWorkspace }: { chat: UseChat; onClose: () => void; notify: (text: string, kind?: 'error' | 'success') => void; notifications: PushNotifications; theme: Theme; onThemeChange: (theme: Theme) => void; textSize: number; onTextSizeChange: (size: number) => void; onWorkspace?: () => void }) {
   const [fonts, setFonts] = useState<FontOption[]>([]); const [font, setFont] = useState(loadFont);
   useEffect(() => {
     const controller = new AbortController();
@@ -39,20 +40,21 @@ export function Settings({ chat, onClose, notify, notifications, theme, onThemeC
     if (browserResult.status === 'rejected') setError(formatRequestError({ message: browserResult.reason instanceof Error ? browserResult.reason.message : undefined }));
   }, [chat.request]);
   useAutoRefresh(refresh, 5_000);
-  return <div {...stylex.props(styles.content)}><div {...stylex.props(styles.header)}><h2 {...stylex.props(ui.title)}>Settings</h2><CloseButton onClick={onClose} /></div>
+  return <div {...stylex.props(styles.content)}>
+    {onWorkspace ? <section><h3 {...stylex.props(styles.heading)}>Aside</h3><button type="button" {...stylex.props(styles.workspace)} onClick={onWorkspace}><SlidersHorizontal size={20} strokeWidth={ICON_STROKE} aria-hidden="true" /><span {...stylex.props(styles.workspaceText)}><strong>Workspace & preferences</strong><span {...stylex.props(ui.muted)}>Projects, routines, memory, connections, providers and native preferences</span></span><ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden="true" /></button></section> : undefined}
     <section><h3 {...stylex.props(styles.heading)}>Connection</h3><div {...stylex.props(styles.statusRow)}><span>Bridge</span><span {...stylex.props(ui.muted)}>{chat.isConnected ? 'Connected' : 'Reconnecting…'}</span></div>
       <div {...stylex.props(styles.statusRow)}><span>Aside</span><span {...stylex.props(ui.muted)}>{health ? health.asideApp ? 'Running' : 'Not running' : error ? 'Unavailable' : 'Checking…'}</span></div>
       <div {...stylex.props(styles.statusRow)}><span>Browser</span><span {...stylex.props(ui.muted)}>{browserStatus === 'connected' ? 'Connected' : browserStatus === 'unavailable' ? 'Unavailable' : 'Checking…'}</span></div>
       {error && <p role="alert" {...stylex.props(ui.muted)}>{error}</p>}
-      {health && !health.asideApp && <div {...stylex.props(styles.actions)}><button {...stylex.props(ui.button)} onClick={async () => { try { await chat.request('/api/aside/launch', { method: 'POST' }); notify('Aside opened.', 'success'); } catch { notify('Could not open Aside.', 'error'); } }}>Open Aside</button></div>}
+      {health && !health.asideApp && <div {...stylex.props(styles.actions)}><Button onClick={async () => { try { await chat.request('/api/aside/launch', { method: 'POST' }); notify('Aside opened.', 'success'); } catch { notify('Could not open Aside.', 'error'); } }}>Open Aside</Button></div>}
     </section>
     <section><h3 {...stylex.props(styles.heading)}>Access token</h3><p id="access-token-help" {...stylex.props(ui.muted)}>Only needed when your connection does not sign you in automatically.</p>
-      <form onSubmit={async event => { event.preventDefault(); setSaving(true); try { if (await chat.saveToken(token)) setToken(''); } finally { setSaving(false); } }}><input {...stylex.props(ui.field)} type="password" value={token} autoComplete="off" aria-label="Access token" aria-describedby="access-token-help" placeholder="Paste your access token" onChange={event => setToken(event.target.value)} /><button {...stylex.props(ui.button, ui.primary, styles.save)} disabled={isSaving || !token.trim()}>{isSaving ? 'Connecting…' : 'Connect'}</button></form>
+      <form onSubmit={async event => { event.preventDefault(); setSaving(true); try { if (await chat.saveToken(token)) setToken(''); } finally { setSaving(false); } }}><input {...stylex.props(ui.field)} type="password" value={token} autoComplete="off" aria-label="Access token" aria-describedby="access-token-help" placeholder="Paste your access token" onChange={event => setToken(event.target.value)} /><Button type="submit" variant="primary" {...stylex.props(styles.save)} disabled={isSaving || !token.trim()}>{isSaving ? 'Connecting…' : 'Connect'}</Button></form>
     </section>
     <section><h3 {...stylex.props(styles.heading)}>Notifications</h3>
       <div {...stylex.props(styles.statusRow)}><span>Response notifications</span><span {...stylex.props(ui.muted)}>{notifications.status === 'enabled' ? 'Enabled' : notifications.status === 'checking' ? 'Checking…' : notifications.status === 'denied' ? 'Blocked' : notifications.status === 'unavailable' ? 'Unavailable' : 'Off'}</span></div>
       <p {...stylex.props(ui.muted)}>{notifications.unavailableReason || (notifications.status === 'denied' ? 'Allow notifications for Aside in your device settings.' : 'Get notified when a response finishes while you are away from the app. Tap a notification to open its conversation.')}</p>
-      {notifications.status !== 'unavailable' && notifications.status !== 'denied' && <button type="button" {...stylex.props(ui.button)} disabled={notifications.isUpdating || notifications.status === 'checking' || !chat.isReady || !!chat.authError} onClick={() => { void (notifications.status === 'enabled' ? notifications.disable() : notifications.enable()); }}>{notifications.isUpdating ? 'Updating…' : notifications.status === 'enabled' ? 'Turn off notifications' : 'Enable notifications'}</button>}
+      {notifications.status !== 'unavailable' && notifications.status !== 'denied' && <Button disabled={notifications.isUpdating || notifications.status === 'checking' || !chat.isReady || !!chat.authError} onClick={() => { void (notifications.status === 'enabled' ? notifications.disable() : notifications.enable()); }}>{notifications.isUpdating ? 'Updating…' : notifications.status === 'enabled' ? 'Turn off notifications' : 'Enable notifications'}</Button>}
     </section>
     <section><h3 {...stylex.props(styles.heading)}>Appearance</h3>
       <div role="radiogroup" aria-label="Theme" {...stylex.props(styles.themeGrid)}>{THEMES.map(option => <button key={option.id} type="button" role="radio" aria-checked={theme === option.id} onClick={() => onThemeChange(option.id)} {...stylex.props(styles.themeOption, theme === option.id && styles.themeOptionOn)}>
@@ -65,7 +67,6 @@ export function Settings({ chat, onClose, notify, notifications, theme, onThemeC
 
 const styles = stylex.create({
   content: { display: 'flex', flexDirection: 'column', gap: 24 },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   heading: { fontSize: '0.875rem', fontWeight: 600, margin: '0 0 12px' },
   statusRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, paddingTop: 6, paddingBottom: 6, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: tokens.border, fontSize: '0.875rem', overflowWrap: 'anywhere' },
   check: { color: tokens.primary },
@@ -78,5 +79,7 @@ const styles = stylex.create({
   themeCheck: { marginLeft: 'auto', flexShrink: 0 },
   swatches: { display: 'flex', flexShrink: 0, borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border },
   swatch: { width: 8, height: 18 },
+  workspace: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 64, padding: '10px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 16, backgroundColor: { default: tokens.surface, ':hover': tokens.hover }, color: tokens.text, textAlign: 'left' },
+  workspaceText: { display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column', gap: 2, overflowWrap: 'anywhere' },
   hint: { fontSize: '0.8125rem', margin: '10px 0 0' },
 });
