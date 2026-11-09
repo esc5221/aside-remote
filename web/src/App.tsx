@@ -73,7 +73,8 @@ export function App() {
   const sessionTitle = chat.sessions.find(session => session.id === chat.sessionId)?.title || (chat.sessionId ? 'Conversation' : 'New chat');
   const toasts = [...chat.toasts, ...localToasts].sort((first, second) => first.createdAt - second.createdAt);
 
-  function changeAtBottom(isAtBottom: boolean) { setCanJump(!isAtBottom); }
+  const isAtBottomRef = useRef(true);
+  function changeAtBottom(isAtBottom: boolean) { isAtBottomRef.current = isAtBottom; setCanJump(!isAtBottom); }
 
   function notify(message: string, kind: 'success' | 'error' = 'success') {
     const id = crypto.randomUUID(); setLocalToasts(current => [...current, { id, createdAt: Date.now(), message, tone: kind }]);
@@ -240,12 +241,17 @@ export function App() {
   }, []);
   useEffect(() => {
     let frame = 0;
+    // 떠날 때 맨 아래를 보고 있던 경우에만 돌아와서 최신으로 붙인다. 위로 올려 읽던 위치는 그대로 둔다.
+    let wasAtBottom = true;
     const returnToLatest = () => {
-      if (document.visibilityState === 'hidden') return;
+      if (document.visibilityState === 'hidden') { wasAtBottom = isAtBottomRef.current; return; }
+      if (wasAtBottom) pinToLatest();
+    };
+    const pinToLatest = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => listRef.current?.scrollToIndex(latestMessage));
     };
-    const onWindowFocus = () => { if (matchMedia('(pointer: fine)').matches) returnToLatest(); };
+    const onWindowFocus = () => { if (matchMedia('(pointer: fine)').matches && isAtBottomRef.current) pinToLatest(); };
     document.addEventListener('visibilitychange', returnToLatest);
     window.addEventListener('focus', onWindowFocus);
     window.addEventListener('pageshow', returnToLatest);
