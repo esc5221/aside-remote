@@ -11,19 +11,19 @@ import { useAutoRefresh } from './useAutoRefresh';
 const KEYBOARD_MOVE_STEP = 20;
 const POSITION_STORAGE_KEY = 'asideBrowserPreviewPosition';
 
-export function BrowserLive({ sessionId, request, onOpen, isVisible, isBrowserOpen }: {
+export function BrowserLive({ sessionId, request, onOpen, onClose, isVisible, previewTargetId }: {
   sessionId: string;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onOpen: (targetId: string) => void;
+  onClose: () => void;
   isVisible: boolean;
-  isBrowserOpen: boolean;
+  previewTargetId?: string;
 }) {
   const [tab, setTab] = useState<BrowserTab>();
   const [imageUrl, setImageUrl] = useState<string>();
   const [isStreamUnavailable, setStreamUnavailable] = useState(false);
   const [isPreviewReady, setPreviewReady] = useState(false);
   const [isMinimized, setMinimized] = useState(false);
-  const [dismissedTarget, setDismissedTarget] = useState<string>();
   const boundsRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
@@ -39,11 +39,7 @@ export function BrowserLive({ sessionId, request, onOpen, isVisible, isBrowserOp
   const websiteUrl = tab && getWebsiteUrl(tab.url);
   const streamUrl = targetId ? getBrowserStreamUrl(targetId, sessionId) : undefined;
   const previewSource = !isStreamUnavailable ? streamUrl : imageUrl;
-  const shouldShow = !!targetId && dismissedTarget !== targetId;
-
-  useEffect(() => {
-    if (isBrowserOpen) setDismissedTarget(undefined);
-  }, [isBrowserOpen]);
+  const shouldShow = !!targetId && targetId === previewTargetId;
 
   useLayoutEffect(() => {
     const bounds = boundsRef.current;
@@ -95,11 +91,11 @@ export function BrowserLive({ sessionId, request, onOpen, isVisible, isBrowserOp
       const value: unknown = await response.json();
       if (signal.aborted) return;
       if (!isTabResponse(value)) throw new Error('Invalid browser response.');
-      setTab(value.tabs.find(tab => tab.active) ?? [...value.tabs].sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]);
+      setTab(value.tabs.find(tab => tab.targetId === previewTargetId) ?? value.tabs.find(tab => tab.active) ?? [...value.tabs].sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]);
     } catch {
       return;
     }
-  }, [request, sessionQuery]);
+  }, [previewTargetId, request, sessionQuery]);
   useAutoRefresh(loadTabs, 2_000, isVisible);
 
   const capture = useCallback(async (signal: AbortSignal) => {
@@ -134,7 +130,7 @@ export function BrowserLive({ sessionId, request, onOpen, isVisible, isBrowserOp
       <button type="button" aria-label={`Open browser preview: ${tab.title || 'Browser'}`} aria-description="Drag to move, or use the arrow keys." aria-haspopup="dialog" {...stylex.props(styles.handle)} onPointerDown={startDrag} onKeyDown={moveWithKeyboard} onClick={openPreview}><span {...stylex.props(styles.title)}>{tab.title || 'Browser'}</span></button>
       {websiteUrl && <a href={websiteUrl} target="_blank" rel="noopener noreferrer external" aria-label={OPEN_IN_BROWSER_LABEL} title={OPEN_IN_BROWSER_LABEL} {...stylex.props(styles.control)}><ExternalLink size={15} strokeWidth={ICON_STROKE} aria-hidden="true" /></a>}
       <button type="button" aria-label={isMinimized ? 'Restore browser preview' : 'Minimize browser preview'} aria-expanded={!isMinimized} {...stylex.props(styles.control)} onClick={() => setMinimized(current => !current)}>{isMinimized ? <Maximize2 size={15} strokeWidth={ICON_STROKE} aria-hidden="true" /> : <Minus size={17} strokeWidth={ICON_STROKE} aria-hidden="true" />}</button>
-      <button type="button" aria-label="Close browser preview" {...stylex.props(styles.control)} onClick={() => { setDismissedTarget(tab.targetId); document.querySelector<HTMLButtonElement>('button[aria-label="Open conversations"]')?.focus({ preventScroll: true }); }}><X size={17} strokeWidth={ICON_STROKE} aria-hidden="true" /></button>
+      <button type="button" aria-label="Close browser preview" {...stylex.props(styles.control)} onClick={() => { onClose(); document.querySelector<HTMLButtonElement>('button[aria-label="Open conversations"]')?.focus({ preventScroll: true }); }}><X size={17} strokeWidth={ICON_STROKE} aria-hidden="true" /></button>
     </div>
     {!isMinimized &&
       <button type="button" aria-label="Expand browser preview" aria-haspopup="dialog" {...stylex.props(styles.frame)} onPointerDown={startDrag} onClick={openPreview}>

@@ -38,13 +38,14 @@ type BrowserPanelProps = {
   notify: (message: string, kind?: "error" | "success") => void
   onStart: (prompt: string) => void
   onClose: () => void
+  onOpenPreview: (targetId: string) => void
   sessionId?: string
   initialTargetId?: string
 }
 
 type PreviewStatus = "idle" | "loading" | "ready" | "asleep" | "missing" | "error"
 
-export function BrowserPanel({ request, notify, onStart, onClose, sessionId, initialTargetId }: BrowserPanelProps) {
+export function BrowserPanel({ request, notify, onStart, onClose, onOpenPreview, sessionId, initialTargetId }: BrowserPanelProps) {
   const [isShowingAllTabs, setShowingAllTabs] = useState(false)
   const sessionQuery = sessionId ? `&session=${encodeURIComponent(sessionId)}${isShowingAllTabs ? '&all=true' : ''}` : ""
   const initialTargetRef = useRef(initialTargetId)
@@ -381,6 +382,8 @@ export function BrowserPanel({ request, notify, onStart, onClose, sessionId, ini
             <button type="button" {...stylex.props(styles.smallIconButton)} aria-label="Forward" disabled={!!busyAction} onClick={() => void sendControl({ action: "forward" })}><ArrowRight size={18} strokeWidth={ICON_STROKE} /></button>
             <Button size="compact" variant={isDirectControl ? "primary" : undefined} aria-pressed={isDirectControl} onClick={() => setDirectControl(current => !current)}><MousePointer2 size={16} strokeWidth={ICON_STROKE} />Control</Button>
           </div>
+
+          <Button onClick={() => onOpenPreview(selectedTab.targetId)}>Open PiP preview</Button>
 
           <div {...stylex.props(styles.previewFrame)}>
             {previewSource && !isSelectedTabAsleep && !isSelectedTabMissing && <button

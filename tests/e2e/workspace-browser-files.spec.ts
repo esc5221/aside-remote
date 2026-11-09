@@ -1,4 +1,16 @@
+import type { Page } from '@playwright/test';
 import { test, expect, SESSION_A } from './fixture';
+
+async function openPiP(page: Page) {
+  const browser = page.getByRole('button', { name: 'Browser', exact: true });
+  if (await browser.first().isVisible()) await browser.first().click();
+  else {
+    await page.getByRole('button', { name: 'Open conversations' }).click();
+    await browser.last().click();
+  }
+  await page.locator('[data-browser-tab="tab-google-001"]').click();
+  await page.getByRole('button', { name: 'Open PiP preview' }).click();
+}
 
 test('subagent approval omits always-allow and resolves optimistically', async ({ page, mockAside }) => {
   mockAside.workspace = {
@@ -14,9 +26,11 @@ test('subagent approval omits always-allow and resolves optimistically', async (
   expect(mockAside.calls.some(call => call.path.endsWith('/command') && Reflect.get(call.body as object, 'command') === 'resolve-suspension' && Reflect.get(Reflect.get(call.body as object, 'response') as object, 'always') === false)).toBe(true);
 });
 
-test('browser preview supports keyboard movement, minimize, restore, expand, and close', async ({ page }) => {
+test('browser PiP is manual, then supports keyboard movement, minimize, restore, expand, and close', async ({ page }) => {
   await page.goto(`/c/${SESSION_A}`);
   const preview = page.getByRole('region', { name: 'Browser preview' });
+  await expect(preview).toHaveCount(0);
+  await openPiP(page);
   await expect(preview).toBeVisible();
   async function stablePreviewBox() {
     let previous: Awaited<ReturnType<typeof preview.boundingBox>>;
@@ -37,6 +51,8 @@ test('browser preview supports keyboard movement, minimize, restore, expand, and
   const moved = await stablePreviewBox();
   expect(Math.round(moved.x - initial.x)).toBe(-20);
   await page.reload();
+  await expect(preview).toHaveCount(0);
+  await openPiP(page);
   await expect(preview).toBeVisible();
   const restored = await stablePreviewBox();
   expect({ x: Math.round(restored.x - moved.x), y: Math.round(restored.y - moved.y) }).toEqual({ x: 0, y: 0 });
@@ -53,7 +69,6 @@ test('browser preview supports keyboard movement, minimize, restore, expand, and
 
 test('files menu opens a real artifact preview and settings theme persists', async ({ page }) => {
   await page.goto(`/c/${SESSION_A}`);
-  await page.getByRole('button', { name: 'Minimize browser preview' }).click();
   const drawerButton = page.getByRole('button', { name: 'Open conversations' });
   if (await drawerButton.isVisible()) await drawerButton.click();
   const sidebar = page.getByRole('complementary', { name: 'Conversations' });

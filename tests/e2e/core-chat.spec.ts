@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('article', { name: 'Response' })).toContainText('Hello from the assistant.');
 });
 
-test('send clears and blurs immediately, uses one action button, then streams', async ({ page, mockAside }, testInfo) => {
+test('send clears while retaining composer focus, uses one action button, then streams', async ({ page, mockAside }, testInfo) => {
   mockAside.pauseRuns = true;
   const composer = page.getByRole('textbox', { name: 'Message' });
   await composer.fill('A touch-safe message');
@@ -14,7 +14,7 @@ test('send clears and blurs immediately, uses one action button, then streams', 
   else await send.click();
 
   await expect(composer).toHaveValue('');
-  await expect(composer).not.toBeFocused();
+  await expect(composer).toBeFocused();
   await expect(page.locator('#composer').getByRole('button', { name: /Stop response/ })).toHaveCount(1);
   await expect(page.locator('#composer button:is(#send, [aria-label="Stop response"])')).toHaveCount(1);
 
@@ -75,4 +75,30 @@ test('model choice is persisted through the session model API', async ({ page, m
   await expect(page.getByRole('button', { name: /Choose model, GPT-6 Luna/ })).toBeVisible();
   if (viewport) await page.setViewportSize(viewport);
   expect(mockAside.calls.some(call => call.method === 'PUT' && call.path === `/api/sessions/${SESSION_A}/model` && Reflect.get(call.body as object, 'modelId') === 'gpt-6-luna')).toBe(true);
+});
+
+
+test('unfocused compact composer keeps add and dictation controls separate', async ({ page }) => {
+  await page.addInitScript(() => {
+    class SpeechRecognitionMock {
+      continuous = false;
+      interimResults = false;
+      lang = '';
+      start() {}
+      stop() {}
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: SpeechRecognitionMock });
+  });
+  await page.goto(`/c/${SESSION_A}`);
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await expect(composer).not.toBeFocused();
+  const add = page.getByRole('button', { name: 'Add to message' });
+  const dictate = page.getByRole('button', { name: 'Dictate' });
+  const [addBox, dictateBox, draftBox] = await Promise.all([add.boundingBox(), dictate.boundingBox(), composer.boundingBox()]);
+  expect(addBox).not.toBeNull();
+  expect(dictateBox).not.toBeNull();
+  expect(draftBox).not.toBeNull();
+  expect(addBox!.x + addBox!.width).toBeLessThanOrEqual(dictateBox!.x);
+  expect(dictateBox!.x + dictateBox!.width).toBeLessThanOrEqual(draftBox!.x);
 });
