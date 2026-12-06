@@ -5,7 +5,7 @@ import * as stylex from '@stylexjs/stylex';
 import { ChevronLeft, X } from 'lucide-react';
 import { usePresence } from 'motion/react';
 import { IconButton, ICON_STROKE, resolveDialogReturnFocus } from './ui';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 
 export function Dialog({ title, description, back, children, onClose, initialFocus }: { title: string; description?: string; back?: { label: string; onClick: () => void }; children: ReactNode; onClose: () => void; initialFocus?: BaseDialog.Popup.Props['initialFocus'] }) {
   const [isPresent, safeToRemove] = usePresence();
@@ -108,12 +108,12 @@ export function DialogActions({ children }: { children: ReactNode }) {
 const styles = stylex.create({
   backdrop: { position: 'fixed', inset: 0, zIndex: 20, backgroundColor: 'rgb(0 0 0 / .28)' },
   viewport: { position: 'fixed', top: 'var(--dialog-top, 0px)', left: 0, width: '100%', height: 'var(--dialog-height, 100dvh)', zIndex: 21, display: 'flex', alignItems: 'center', justifyContent: 'center', '@media (max-width: 700px)': { alignItems: 'flex-end', padding: 0 }, padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))', overflow: 'hidden', pointerEvents: 'none' },
-  popup: { display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 420, maxHeight: '100%', borderRadius: 28, backgroundColor: tokens.canvas, color: tokens.text, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, boxShadow: '0 12px 60px rgb(0 0 0 / .14)', overflow: 'hidden', pointerEvents: 'auto', '@media (max-width: 700px)': { maxWidth: 680, maxHeight: 'calc(100% - 8px)', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } },
-  header: { display: 'flex', flexShrink: 0, alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '22px 22px 16px' },
+  popup: { display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 420, maxHeight: '100%', borderRadius: radius.sheet, backgroundColor: tokens.canvas, color: tokens.text, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, boxShadow: elevation.popover, overflow: 'hidden', pointerEvents: 'auto', '@media (max-width: 700px)': { maxWidth: 680, maxHeight: 'calc(100% - 8px)', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } },
+  header: { display: 'flex', flexShrink: 0, alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '20px 20px 14px' },
   heading: { flex: 1, minWidth: 0 },
   subtitle: { margin: '4px 0 0', fontSize: '.8125rem', lineHeight: 1.5, color: tokens.muted, overflowWrap: 'anywhere' },
-  body: { minHeight: 0, minWidth: 0, padding: '0 22px 22px', '@media (max-width: 700px)': { padding: '0 18px max(18px, env(safe-area-inset-bottom))' }, overflowY: 'auto', overscrollBehavior: 'contain' },
-  title: { fontSize: '1.125rem', fontWeight: 650, lineHeight: 1.3, margin: 0, minWidth: 0 },
+  body: { minHeight: 0, minWidth: 0, padding: '0 20px 20px', '@media (max-width: 700px)': { padding: '0 18px max(18px, env(safe-area-inset-bottom))' }, overflowY: 'auto', overscrollBehavior: 'contain' },
+  title: { fontSize: '1.0625rem', fontWeight: 600, lineHeight: 1.3, margin: 0, minWidth: 0 },
   description: { fontSize: '0.875rem', lineHeight: 1.6, color: tokens.muted, margin: '0 0 16px', overflowWrap: 'anywhere' },
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8, marginTop: 20 },
 });

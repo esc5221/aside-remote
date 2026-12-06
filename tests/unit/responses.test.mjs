@@ -19,7 +19,10 @@ test('model responses require complete typed configuration and at least one thin
     provider: 'openai', modelId: 'gpt-6.1', thinkingLevel: 'high', fastMode: false,
   })
 
+  assert.equal(parseModelConfig({ provider: 'openai', modelId: 'gpt-6.1', thinkingLevel: 'high', speed: 'fast' }).fastMode, true)
+  assert.equal(parseModelConfig({ provider: 'openai', modelId: 'gpt-6.1', thinkingLevel: 'high', speed: 'standard' }).fastMode, false)
   assert.throws(() => parseModelConfig({ provider: 'openai', modelId: 'gpt-6.1', thinkingLevel: 'high', fastMode: 'false' }), invalidResponse)
+  assert.throws(() => parseModelConfig({ provider: 'openai', modelId: 'gpt-6.1', thinkingLevel: 'high' }), invalidResponse)
   assert.throws(() => parseModels({ items: [{ id: 'gpt', name: 'GPT', provider: 'openai', thinkingLevels: [], supportsFastMode: true }], current: {} }), invalidResponse)
 })
 

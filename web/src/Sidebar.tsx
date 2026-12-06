@@ -5,12 +5,12 @@ import { Virtuoso } from 'react-virtuoso';
 import { ArrowDownUp, ChevronRight, Ellipsis, EyeOff, Grid2X2, List, Pin, Plus, Search, Settings2, X } from 'lucide-react';
 import type { ChatSession, SessionSettings, UseChat } from './types';
 import type { SessionMenuTarget } from './SessionMenu';
-import { tokens } from './tokens.stylex';
+import { tokens, radius } from './tokens.stylex';
 import { ICON_STROKE, SESSION_CHANGE_EVENT, AsideIcon, BrowserIcon, IconButton, styles as ui } from './ui';
 import { Button } from './Button';
 import { useAutoRefresh } from './useAutoRefresh';
 
-const RECENT_CONVERSATION_LIMIT = 3;
+const RECENT_CONVERSATION_LIMIT = 30;
 const NATIVE_PAGE_SIZE = 50;
 const NATIVE_REFRESH_INTERVAL_MS = 5_000;
 type Project = { id: string; name: string };
@@ -192,19 +192,32 @@ export function Sidebar({ chat, isDrawer, onClose, onNew, onNewIncognito, onOpen
         const session = row.session;
         const isRunning = session.status === 'running' || session.id === chat.sessionId && chat.isRunning;
         const needsAttention = !!session.suspensionKind || session.status === 'suspended' || session.status === 'waiting';
-        return <div {...stylex.props(styles.session, layout === 'card' && styles.card, session.id === chat.sessionId && styles.selected)}>
-          <button data-session-id={session.id} {...stylex.props(styles.sessionButton, layout === 'card' && styles.cardButton)} title={session.statusLabel ? `${session.title || 'Untitled conversation'} · ${session.statusLabel}` : session.title || 'Untitled conversation'} aria-current={session.id === chat.sessionId ? 'page' : undefined} onClick={() => onOpen(session.id)}><span {...stylex.props(styles.sessionCopy)}><span {...stylex.props(styles.sessionTitle)}>{session.title || 'Untitled conversation'}</span>{layout === 'card' && session.statusLabel && <span {...stylex.props(styles.statusLabel)}>{session.statusLabel}</span>}</span>{session.isPinned && <Pin {...stylex.props(styles.pin)} size={13} strokeWidth={ICON_STROKE} aria-label="Pinned" />}{isRunning ? <span {...stylex.props(styles.status)} role="img" aria-label="Running"><motion.span {...stylex.props(styles.spinner)} aria-hidden="true" animate={shouldReduceMotion ? undefined : { rotate: 360 }} transition={{ duration: .8, repeat: Infinity, ease: 'linear' }} /></span> : needsAttention ? <span {...stylex.props(styles.status)} role="img" aria-label={session.statusLabel || 'Needs attention'}><span {...stylex.props(styles.attention)} /></span> : session.status === 'errored' ? <span {...stylex.props(styles.status)} role="img" aria-label={session.statusLabel || 'Task failed'}><span {...stylex.props(styles.failed)} /></span> : session.unread && session.id !== chat.sessionId ? <span {...stylex.props(styles.status)} role="img" aria-label="Unread"><span {...stylex.props(styles.indicator)} /></span> : undefined}</button>
-          <button type="button" {...stylex.props(styles.options)} aria-label={'Options for ' + (session.title || 'conversation')} aria-haspopup="menu" onClick={event => onMenu({ id: session.id, title: session.title, anchor: event.currentTarget, archived: session.archived, projectId: session.projectId, unread: session.unread, status: session.status })}><Ellipsis size={17} strokeWidth={ICON_STROKE} aria-hidden="true" /></button>
+        return <div data-session-row="" data-selected={session.id === chat.sessionId ? '' : undefined} {...stylex.props(styles.session, layout === 'card' && styles.card, session.id === chat.sessionId && styles.selected)}>
+          <button data-session-id={session.id} {...stylex.props(styles.sessionButton, layout === 'card' && styles.cardButton)} title={session.statusLabel ? `${session.title || 'Untitled conversation'} · ${session.statusLabel}` : session.title || 'Untitled conversation'} aria-current={session.id === chat.sessionId ? 'page' : undefined} onClick={() => onOpen(session.id)}><span {...stylex.props(styles.lead)}>{isRunning ? <span {...stylex.props(styles.status)} role="img" aria-label="Running"><motion.span {...stylex.props(styles.spinner)} aria-hidden="true" animate={shouldReduceMotion ? undefined : { rotate: 360 }} transition={{ duration: .8, repeat: Infinity, ease: 'linear' }} /></span> : needsAttention ? <span {...stylex.props(styles.status)} role="img" aria-label={session.statusLabel || 'Needs attention'}><span {...stylex.props(styles.attention)} /></span> : session.status === 'errored' ? <span {...stylex.props(styles.status)} role="img" aria-label={session.statusLabel || 'Task failed'}><span {...stylex.props(styles.failed)} /></span> : session.unread && session.id !== chat.sessionId ? <span {...stylex.props(styles.status)} role="img" aria-label="Unread"><span {...stylex.props(styles.indicator)} /></span> : undefined}</span><span {...stylex.props(styles.sessionCopy)}><span {...stylex.props(styles.sessionTitle)}>{session.title || 'Untitled conversation'}</span>{layout === 'card' && session.statusLabel && <span {...stylex.props(styles.statusLabel)}>{session.statusLabel}</span>}{chat.searchQuery.trim() && <SearchSnippet session={session} query={chat.searchQuery.trim()} />}</span>{session.isPinned && <Pin {...stylex.props(styles.pin)} size={13} strokeWidth={ICON_STROKE} aria-label="Pinned" />}</button>
+          <button type="button" data-session-options="" {...stylex.props(styles.options)} aria-label={'Options for ' + (session.title || 'conversation')} aria-haspopup="menu" onClick={event => onMenu({ id: session.id, title: session.title, anchor: event.currentTarget, archived: session.archived, projectId: session.projectId, unread: session.unread, status: session.status })}><Ellipsis size={17} strokeWidth={ICON_STROKE} aria-hidden="true" /></button>
         </div>;
       }} />}
       {!rows.length && <p role="status" {...stylex.props(styles.empty)}>{isLoadingNative ? 'Loading conversations…' : nativeError ? 'Could not load conversations.' : chat.isLoadingSessions ? 'Loading conversations…' : chat.authError ? 'Connect in Settings to see your conversations.' : chat.searchQuery ? 'No matching conversations' : view === 'archived' ? 'No archived conversations.' : 'Your conversations will appear here.'}</p>}
     </div>
     {!chat.searchQuery.trim() && (isShowingAll || recentSessions.length > recentLimit || chat.hasMore) && <Button {...stylex.props(styles.showAll)} aria-expanded={isShowingAll} onClick={() => { setShowingAll(current => !current); setView('active'); setProjectId(''); setStatusFilter(''); }}>{isShowingAll ? 'Show recent' : 'Show all'}<ChevronRight size={16} aria-hidden="true" /></Button>}
-    <div {...stylex.props(styles.bottom)}><button {...stylex.props(styles.nav)} onClick={onBrowser}><BrowserIcon size={19} />Browser</button><button {...stylex.props(styles.nav)} onClick={onSettings}><Settings2 size={19} strokeWidth={ICON_STROKE} />Settings<span {...stylex.props(styles.connection, chat.isConnected && styles.connected)} role="img" aria-label={chat.isConnected ? 'Connected' : 'Disconnected'} /></button></div>
+    <div {...stylex.props(styles.bottom)}><button {...stylex.props(styles.nav)} onClick={onBrowser}><BrowserIcon size={19} />Browser</button><button {...stylex.props(styles.nav)} onClick={onSettings}><Settings2 size={19} strokeWidth={ICON_STROKE} />Settings<span {...stylex.props(styles.connection, chat.isConnected && styles.connected)} aria-hidden="true" title={chat.isConnected ? 'Connected' : 'Disconnected'} /></button></div>
   </aside>;
 }
 
 const recentSessionListComponents = {};
+
+// 검색 결과 아래 한 줄: 제목 밖에서 맞은 부분(미리보기 · 마지막 질문)을 앞뒤 문맥과 함께 보여 주고 맞은 글자를 강조한다.
+function SearchSnippet({ session, query }: { session: SidebarSession; query: string }) {
+  const needle = query.toLowerCase();
+  const source = [session.preview, session.lastPrompt].map(value => (value || '').replace(/\s+/g, ' ').trim()).find(value => value.toLowerCase().includes(needle));
+  if (!source) return undefined;
+  const index = source.toLowerCase().indexOf(needle);
+  const start = Math.max(0, index - 24);
+  const before = (start > 0 ? '…' : '') + source.slice(start, index);
+  const match = source.slice(index, index + query.length);
+  const after = source.slice(index + query.length, index + query.length + 80);
+  return <span {...stylex.props(styles.snippet)}>{before}<mark {...stylex.props(styles.mark)}>{match}</mark>{after}</span>;
+}
 
 function dateGroup(seconds: number) {
   const date = new Date(seconds * 1000); const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -265,41 +278,44 @@ function dateSeconds(value: unknown) {
 }
 
 const styles = stylex.create({
-  sidebar: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, width: '100%', backgroundColor: tokens.surface, paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', minWidth: 0 },
-  top: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 68, padding: '8px 16px 8px 24px', flexShrink: 0 },
-  brand: { display: 'flex', alignItems: 'center', gap: 8, fontSize: '1.3125rem', fontWeight: 650, letterSpacing: '-.5px' },
-  newChatRow: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, margin: '0 14px 12px' },
-  newChat: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, flex: 1, padding: '0 14px', borderWidth: 0, borderRadius: 14, backgroundColor: { default: tokens.canvas, ':hover': tokens.hover }, color: tokens.text, fontSize: '0.875rem', fontWeight: 550 },
-  search: { display: 'flex', alignItems: 'center', gap: 9, margin: '0 22px 10px', padding: '0 2px', color: tokens.muted, minHeight: 44, flexShrink: 0 },
-  searchInput: { borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, width: '100%', minWidth: 0, fontSize: '1rem', padding: '10px 0' },
-  clear: { display: 'flex', alignItems: 'center', justifyContent: 'center', borderWidth: 0, color: tokens.muted, backgroundColor: 'transparent', minWidth: 32, minHeight: 44 },
-  list: { flex: 1, overflow: 'hidden', minHeight: 0, padding: '0 14px 16px', overscrollBehavior: 'contain' },
-  controls: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, padding: '0 14px 10px', flexShrink: 0 },
-  segment: { display: 'flex', minWidth: 0, flexBasis: '100%', padding: 2, borderRadius: 12, backgroundColor: tokens.canvas },
-  control: { minHeight: 36, flex: 1, minWidth: 0, padding: '0 8px', borderWidth: 0, borderRadius: 10, color: tokens.muted, backgroundColor: 'transparent', fontSize: '0.75rem' },
-  activeControl: { color: tokens.text, backgroundColor: tokens.hover },
-  projectFilter: { flex: 1, minWidth: 0, height: 36, padding: '0 8px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 10, backgroundColor: tokens.canvas, color: tokens.text, fontFamily: tokens.font, fontSize: '0.75rem' },
-  group: { minHeight: 50, margin: 0, padding: '20px 12px 7px', fontSize: '0.75rem', color: tokens.muted, fontWeight: 500 },
-  session: { display: 'flex', alignItems: 'center', minWidth: 0, borderRadius: 12, marginBottom: 2, backgroundColor: { default: 'transparent', ':hover': tokens.hover } },
-  card: { minHeight: 68, marginBottom: 8, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, backgroundColor: tokens.canvas },
-  selected: { backgroundColor: tokens.hover },
-  sessionButton: { display: 'flex', alignItems: 'center', gap: 6, textAlign: 'left', flex: 1, minWidth: 0, minHeight: 48, padding: '10px 4px 10px 12px', borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, fontSize: '0.875rem' },
-  cardButton: { minHeight: 68 },
+  sidebar: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, width: '100%', backgroundColor: tokens.sidebar, paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', minWidth: 0 },
+  top: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 60, padding: '8px 10px 8px 20px', flexShrink: 0 },
+  brand: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-body)', fontSize: '1.375rem', fontWeight: 500, letterSpacing: '-.3px' },
+  newChatRow: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, margin: '0 10px 4px' },
+  newChat: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 36, flex: 1, padding: '0 10px', borderWidth: 0, borderRadius: radius.md, backgroundColor: { default: tokens.fill, ':hover': tokens.hover }, color: tokens.text, fontSize: '0.875rem', fontWeight: 450, '@media (pointer: coarse)': { minHeight: 44 } },
+  search: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 10px 6px', padding: '0 10px', color: tokens.muted, minHeight: 36, borderRadius: radius.md, flexShrink: 0, backgroundColor: { default: 'transparent', ':focus-within': tokens.hover } },
+  searchInput: { borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, width: '100%', minWidth: 0, fontSize: '.875rem', padding: '8px 0', '::placeholder': { color: tokens.muted } },
+  clear: { display: 'flex', alignItems: 'center', justifyContent: 'center', borderWidth: 0, color: tokens.muted, backgroundColor: 'transparent', minWidth: 28, minHeight: 36 },
+  list: { flex: 1, overflow: 'hidden', minHeight: 0, padding: '0 10px 12px', overscrollBehavior: 'contain' },
+  controls: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, padding: '0 10px 8px', flexShrink: 0 },
+  segment: { display: 'flex', minWidth: 0, flexBasis: '100%', padding: 2, borderRadius: radius.md, backgroundColor: tokens.fill },
+  control: { minHeight: 32, flex: 1, minWidth: 0, padding: '0 8px', borderWidth: 0, borderRadius: radius.sm, color: tokens.muted, backgroundColor: 'transparent', fontSize: '0.75rem' },
+  activeControl: { color: tokens.text, backgroundColor: tokens.canvas, boxShadow: `inset 0 0 0 1px ${tokens.border}` },
+  projectFilter: { flex: 1, minWidth: 0, height: 32, padding: '0 8px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.md, backgroundColor: tokens.canvas, color: tokens.text, fontFamily: tokens.font, fontSize: '0.75rem' },
+  group: { minHeight: 40, margin: 0, padding: '16px 10px 6px', fontSize: '0.75rem', color: tokens.muted, fontWeight: 520 },
+  session: { display: 'flex', alignItems: 'center', minWidth: 0, borderRadius: radius.md, marginBottom: 1, backgroundColor: { default: 'transparent', ':hover': tokens.hover } },
+  card: { minHeight: 64, marginBottom: 6, boxShadow: `inset 0 0 0 1px ${tokens.border}`, backgroundColor: tokens.canvas },
+  selected: { backgroundColor: { default: tokens.fill, ':hover': tokens.fill } },
+  sessionButton: { display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', flex: 1, minWidth: 0, minHeight: 36, padding: '7px 2px 7px 8px', borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, fontSize: '0.875rem', '@media (pointer: coarse)': { minHeight: 44 } },
+  cardButton: { minHeight: 64 },
   sessionCopy: { display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: 1 },
   sessionTitle: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  statusLabel: { fontSize: '0.6875rem', color: tokens.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  options: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 44, flexShrink: 0, borderWidth: 0, backgroundColor: 'transparent', color: tokens.muted },
-  pin: { color: tokens.primary, flexShrink: 0 },
-  status: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, flexShrink: 0 },
-  spinner: { width: '100%', height: '100%', borderRadius: '50%', borderWidth: 2, borderStyle: 'solid', borderColor: tokens.primary, borderTopColor: 'transparent' },
-  indicator: { width: 6, height: 6, borderRadius: '50%', backgroundColor: tokens.primary, flexShrink: 0 },
-  attention: { width: 8, height: 8, borderRadius: '50%', borderWidth: 2, borderStyle: 'solid', borderColor: tokens.primary, flexShrink: 0 },
+  statusLabel: { fontSize: '0.75rem', color: tokens.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  snippet: { fontSize: '0.75rem', color: tokens.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  mark: { backgroundColor: 'color-mix(in srgb, var(--focus) 22%, transparent)', color: tokens.text, borderRadius: 2 },
+  lead: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 12, flexShrink: 0 },
+  options: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, marginRight: 2, flexShrink: 0, borderWidth: 0, borderRadius: radius.sm, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.muted, opacity: { default: 0, ':focus-visible': 1 } },
+  pin: { color: tokens.muted, flexShrink: 0 },
+  status: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 12, height: 12, flexShrink: 0 },
+  spinner: { width: '100%', height: '100%', borderRadius: '50%', borderWidth: 1.5, borderStyle: 'solid', borderColor: tokens.muted, borderTopColor: 'transparent' },
+  indicator: { width: 6, height: 6, borderRadius: '50%', backgroundColor: tokens.focus, flexShrink: 0 },
+  attention: { width: 8, height: 8, borderRadius: '50%', borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--status-warn)', flexShrink: 0 },
   failed: { width: 7, height: 7, borderRadius: '50%', backgroundColor: tokens.danger, flexShrink: 0 },
-  bottom: { borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: tokens.border, padding: '10px 14px', flexShrink: 0 },
-  nav: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, width: '100%', borderWidth: 0, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, padding: '0 12px', borderRadius: 12, fontSize: '0.875rem', textAlign: 'left' },
+  bottom: { borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: tokens.border, padding: '8px 10px', flexShrink: 0 },
+  nav: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 36, width: '100%', borderWidth: 0, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, padding: '0 10px', borderRadius: radius.md, fontSize: '0.875rem', textAlign: 'left', '@media (pointer: coarse)': { minHeight: 44 } },
   connection: { width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--status-off)', marginLeft: 'auto' },
   connected: { backgroundColor: 'var(--status-ok)' },
-  empty: { fontSize: '0.875rem', lineHeight: 1.6, color: tokens.muted, padding: 12 },
-  more: { marginTop: 12, width: '100%', backgroundColor: 'transparent' },
-  showAll: { margin: '0 14px 12px', flexShrink: 0 },
+  empty: { fontSize: '0.8125rem', lineHeight: 1.6, color: tokens.muted, padding: 10, textAlign: 'center' },
+  more: { marginTop: 8, width: '100%', backgroundColor: 'transparent' },
+  showAll: { margin: '0 10px 8px', flexShrink: 0, borderWidth: 0, color: tokens.muted, justifyContent: 'flex-start' },
 });

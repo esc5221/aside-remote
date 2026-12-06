@@ -5,16 +5,19 @@ export type Theme = 'auto' | 'light' | 'dark' | 'linear';
 export type ResolvedTheme = Exclude<Theme, 'auto'>;
 export const THEME_STORAGE_KEY = 'asideTheme';
 export const FONT_STORAGE_KEY = 'asideFont';
-export const DEFAULT_FONT = 'wanted-sans';
+export const DEFAULT_FONT = 'source-serif';
 export const TEXT_SIZE_STORAGE_KEY = 'asideTextSize';
 export const TEXT_SIZES = [100, 125, 150, 175, 200];
 
-// sw = 설정 화면 견본 (배경 · 표면 · 강조)
-export const THEMES: { id: Theme; label: string; sw: string[] }[] = [
-  { id: 'auto', label: 'System', sw: ['#ffffff', '#212121', '#171717'] },
-  { id: 'light', label: 'Light', sw: ['#ffffff', '#f7f7f7', '#171717'] },
-  { id: 'dark', label: 'Dark', sw: ['#212121', '#2f2f2f', '#f3f3f3'] },
-  { id: 'linear', label: 'Linear dark', sw: ['#0f1011', '#191a1b', '#5e6ad2'] },
+// preview = 설정 화면 미리보기 카드 색 (바탕 · 말풍선 · 입력창 · 글자 · 입력창 링)
+export type ThemePreview = { canvas: string; bubble: string; input: string; text: string; ring: string };
+const LIGHT_PREVIEW: ThemePreview = { canvas: '#ffffff', bubble: '#f2f2f2', input: '#ffffff', text: '#1a1a1a', ring: 'rgb(0 0 0 / .12)' };
+const DARK_PREVIEW: ThemePreview = { canvas: '#191919', bubble: '#282828', input: '#303030', text: '#ededed', ring: 'rgb(255 255 255 / .08)' };
+export const THEMES: { id: Theme; label: string; preview: ThemePreview; split?: ThemePreview }[] = [
+  { id: 'auto', label: 'System', preview: LIGHT_PREVIEW, split: DARK_PREVIEW },
+  { id: 'light', label: 'Light', preview: LIGHT_PREVIEW },
+  { id: 'dark', label: 'Dark', preview: DARK_PREVIEW },
+  { id: 'linear', label: 'Linear dark', preview: { canvas: '#0f1011', bubble: '#23252a', input: '#23252a', text: '#f7f8f8', ring: '#34343a' } },
 ];
 
 const systemDark = () => matchMedia('(prefers-color-scheme: dark)').matches;

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 
 const MENU_MARGIN = 8;
 
@@ -62,5 +62,5 @@ export function PopoverMenu({ anchor, point, label, children, onClose }: {
 }
 
 const styles = stylex.create({
-  menu: { position: 'fixed', inset: 'auto', margin: 0, width: 'min(268px, calc(100vw - 16px))', padding: 8, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 22, backgroundColor: tokens.surface, color: tokens.text, boxShadow: '0 8px 32px rgb(0 0 0 / .22)', overflowY: 'auto' },
+  menu: { position: 'fixed', inset: 'auto', margin: 0, width: 'min(268px, calc(100vw - 16px))', padding: 4, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.lg, backgroundColor: tokens.canvas, color: tokens.text, boxShadow: elevation.popover, overflowY: 'auto' },
 });

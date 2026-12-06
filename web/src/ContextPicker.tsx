@@ -3,7 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import { ArrowLeft, File, Folder, FolderOpen, Globe2, ImagePlus, Search, Sparkles } from 'lucide-react';
 import { Button } from './Button';
 import { Sheet, ICON_STROKE } from './ui';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 
 export type ContextReference = { kind: 'tab' | 'file' | 'folder' | 'skill'; label: string; value: string };
 export type ContextSkill = { name: string; path: string; description?: string };
@@ -142,7 +142,7 @@ const styles = stylex.create({
   path: { margin: '2px 0 0', maxWidth: 320, color: tokens.muted, fontSize: '.75rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   actions: { display: 'flex', alignItems: 'center', gap: 6 },
   iconButton: { display: 'grid', placeItems: 'center', width: 40, height: 40, flexShrink: 0, borderWidth: 0, borderRadius: '50%', color: tokens.text, backgroundColor: 'transparent' },
-  search: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 14, backgroundColor: tokens.surface, color: tokens.muted },
+  search: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.lg, backgroundColor: tokens.surface, color: tokens.muted },
   searchInput: { width: '100%', minWidth: 0, borderWidth: 0, padding: 0, backgroundColor: 'transparent', color: tokens.text, fontSize: '.9375rem' },
   list: { display: 'flex', flexDirection: 'column', minHeight: 180, maxHeight: 'min(60dvh, 560px)', marginTop: 12, overflowY: 'auto', overscrollBehavior: 'contain' },
   row: { display: 'flex', alignItems: 'center', width: '100%', minHeight: 56, gap: 12, padding: '8px 10px', borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: tokens.border, backgroundColor: 'transparent', color: tokens.muted, textAlign: 'left' },

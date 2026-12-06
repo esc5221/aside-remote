@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react';
 import { Minus, Plus, X } from 'lucide-react';
 import * as stylex from '@stylexjs/stylex';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 import { Sheet, IconButton, ICON_STROKE } from './ui';
 import { OPEN_IN_BROWSER_LABEL } from './browser';
 
@@ -155,5 +155,5 @@ const styles = stylex.create({
   viewport: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative', touchAction: 'none', overscrollBehavior: 'none', cursor: 'grab' },
   image: { display: 'block', width: '100%', height: '100%', objectFit: 'contain', touchAction: 'none', pointerEvents: 'none', willChange: 'transform' },
   controls: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, flexShrink: 0, padding: '8px 12px max(12px, env(safe-area-inset-bottom))' },
-  reset: { minWidth: 64, minHeight: 44, borderWidth: 0, borderRadius: 22, backgroundColor: tokens.surface, color: tokens.text, fontSize: '0.8125rem', fontVariantNumeric: 'tabular-nums' },
+  reset: { minWidth: 64, minHeight: 44, borderWidth: 0, borderRadius: radius.lg, backgroundColor: tokens.surface, color: tokens.text, fontSize: '0.8125rem', fontVariantNumeric: 'tabular-nums' },
 });

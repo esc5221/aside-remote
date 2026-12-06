@@ -4,7 +4,7 @@ import { Archive, ArchiveRestore, Bot, ListTodo, Info, Check, Copy, Files, Folde
 import type { UseChat } from './types';
 import { parseSessionDetails } from './responses';
 import { PopoverMenu } from './PopoverMenu';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 import { ICON_STROKE, RENAME_CONVERSATION_TITLE, SESSION_CHANGE_EVENT, styles as ui } from './ui';
 import { Button } from './Button';
 import { Dialog, DialogActions, DialogDescription } from './Dialog';
@@ -158,8 +158,8 @@ export function RenameConversation({ session, chat, onClose }: { session: Conver
 const styles = stylex.create({
   pin: { color: tokens.primary },
   title: { margin: '4px 12px 8px', fontSize: '0.8125rem', lineHeight: 1.4, color: tokens.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  action: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, width: '100%', padding: '10px 12px', borderWidth: 0, borderRadius: 14, textAlign: 'left', color: tokens.text, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, fontSize: '0.875rem', lineHeight: 1.4 },
+  action: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 40, width: '100%', padding: '8px 10px', borderWidth: 0, borderRadius: radius.md, textAlign: 'left', color: tokens.text, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, fontSize: '0.875rem', lineHeight: 1.4 },
   projects: { display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 'min(360px, 50dvh)', overflowY: 'auto' },
-  project: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 48, padding: '10px 14px', borderWidth: 0, borderRadius: 14, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, textAlign: 'left' },
+  project: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 48, padding: '10px 14px', borderWidth: 0, borderRadius: radius.lg, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, textAlign: 'left' },
   selectedProject: { color: tokens.primary, backgroundColor: tokens.hover },
 });

@@ -16,7 +16,7 @@ test('HTML visual renders in a sandbox and can switch to compact source', async 
     return { fontFamily: style.fontFamily, lineHeight: Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize) };
   });
   expect(typography.fontFamily).toContain('D2Coding');
-  expect(typography.lineHeight).toBeLessThanOrEqual(1.45);
+  expect(typography.lineHeight).toBeLessThanOrEqual(1.65);
 });
 
 test('long unbroken content stays within the viewport and long history is virtualized', async ({ page, mockAside }) => {

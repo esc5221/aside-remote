@@ -78,7 +78,7 @@ test('model choice is persisted through the session model API', async ({ page, m
 });
 
 
-test('unfocused compact composer keeps add and dictation controls separate', async ({ page }) => {
+test('unfocused compact composer keeps add and dictation controls separate, below the draft', async ({ page }) => {
   await page.addInitScript(() => {
     class SpeechRecognitionMock {
       continuous = false;
@@ -100,5 +100,6 @@ test('unfocused compact composer keeps add and dictation controls separate', asy
   expect(dictateBox).not.toBeNull();
   expect(draftBox).not.toBeNull();
   expect(addBox!.x + addBox!.width).toBeLessThanOrEqual(dictateBox!.x);
-  expect(dictateBox!.x + dictateBox!.width).toBeLessThanOrEqual(draftBox!.x);
+  expect(addBox!.y).toBeGreaterThanOrEqual(draftBox!.y + draftBox!.height);
+  expect(dictateBox!.y).toBeGreaterThanOrEqual(draftBox!.y + draftBox!.height);
 });

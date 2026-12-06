@@ -135,6 +135,8 @@ export type UseChat = {
   pendingPrompt?: string
   pendingAttachments: UploadAttachment[]
   recoveredDraft?: string
+  runError?: string
+  clearRunError: () => void
   recoveredAttachments: UploadAttachment[]
   searchQuery: string
   sessions: ChatSession[]

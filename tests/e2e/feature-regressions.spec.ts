@@ -37,7 +37,8 @@ test('file selection clears stale text and displays a failed preview instead of 
   await expect(files).not.toContainText('ALPHA CONTENT MUST NOT LEAK');
   await expect(files.getByText('Loading preview…', { exact: true })).toBeVisible();
   delayed.release();
-  await expect(files).toContainText('Preview temporarily unavailable');
+  // 서버 detail 은 그대로 보이지 않는다 — errors.ts 의 안전한 상태별 문구로 바뀐다.
+  await expect(files).toContainText('The service is unavailable. Please try again shortly.');
   await expect(files).not.toContainText('ALPHA CONTENT MUST NOT LEAK');
 });
 

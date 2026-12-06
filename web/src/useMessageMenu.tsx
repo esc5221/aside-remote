@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent, 
 import * as stylex from '@stylexjs/stylex';
 import { CornerUpRight, Copy, GitBranch, MessageCircleQuestion, MessageSquarePlus, Pencil, TextSelect } from 'lucide-react';
 import type { UseChat } from './types';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 import { ICON_STROKE, styles as ui } from './ui';
 import { Dialog, DialogActions, DialogDescription } from './Dialog';
 import { Button } from './Button';
@@ -235,7 +235,7 @@ function readSessionId(value: unknown) {
 }
 
 const styles = stylex.create({
-  menu: { position: 'fixed', inset: 'auto', margin: 0, width: 'min(240px, calc(100vw - 16px))', padding: 6, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 22, backgroundColor: tokens.surface, color: tokens.text, boxShadow: '0 8px 32px rgb(0 0 0 / .22)', overflowY: 'auto' },
-  item: { display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 48, padding: '0 14px', borderWidth: 0, borderRadius: 16, fontFamily: tokens.font, fontSize: '1rem', color: tokens.text, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, textAlign: 'left' },
+  menu: { position: 'fixed', inset: 'auto', margin: 0, width: 'min(240px, calc(100vw - 16px))', padding: 4, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.lg, backgroundColor: tokens.canvas, color: tokens.text, boxShadow: elevation.popover, overflowY: 'auto' },
+  item: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 40, padding: '0 10px', borderWidth: 0, borderRadius: radius.md, fontFamily: tokens.font, fontSize: '.875rem', '@media (pointer: coarse)': { minHeight: 46 }, color: tokens.text, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, textAlign: 'left' },
   editor: { width: '100%', minHeight: 132, resize: 'vertical', lineHeight: 1.5 },
 });

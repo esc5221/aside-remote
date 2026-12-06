@@ -34,6 +34,14 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
 
 # 화이트리스트 — 임의 URL 프록시가 되지 않게 정확히 아는 것만 허용한다.
 FAMILIES: dict[str, dict] = {
+    # 기본 답변 글꼴: 라틴은 세리프, 한글은 Wanted Sans. 구글 CSS 의 unicode-range 에 한글이 없어서
+    # 한글 글자는 다음 글꼴로 넘어간다 — claude.ai 답변이 실제로 보이는 모양(라틴 세리프 + 한글 고딕)과 같다.
+    "source-serif": {
+        "label": "Source Serif + Wanted Sans",
+        "kind": "serif",
+        "css": "https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap",
+        "stack": '"Source Serif 4", "Wanted Sans Variable", "Wanted Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    },
     "wanted-sans": {
         "label": "Wanted Sans",
         "kind": "sans",

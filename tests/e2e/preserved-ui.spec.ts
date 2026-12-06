@@ -103,15 +103,15 @@ test('shared shell retains solid surfaces, original spacing, and sheet styling',
   await expect(header).toContainText('Alpha conversation');
   await expect(header).not.toContainText('Aside ·');
   const composer = page.locator('#composer form');
-  await expect(composer).toHaveCSS('background-color', 'rgb(247, 247, 247)');
-  await expect(composer).toHaveCSS('border-radius', '28px');
-  await expect(composer).toHaveCSS('border-top-width', '1px');
+  await expect(composer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(composer).toHaveCSS('border-radius', '14px');
+  await expect(composer).toHaveCSS('border-top-width', '0px');
   const paragraph = page.getByRole('article', { name: 'Response' }).locator('.markdown p').first();
-  await expect(paragraph).toHaveCSS('line-height', '27.2px');
+  await expect(paragraph).toHaveCSS('line-height', '24.75px');
   const settings = await openSettings(page);
   await expect(settings).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(settings).toHaveCSS('border-top-left-radius', '28px');
-  await expect(settings).toHaveCSS('border-top-right-radius', '28px');
+  await expect(settings).toHaveCSS('border-top-left-radius', '16px');
+  await expect(settings).toHaveCSS('border-top-right-radius', '16px');
   if (testInfo.project.name === 'mobile-webkit') {
     await expect(settings).toHaveCSS('border-bottom-left-radius', '0px');
     const box = await settings.boundingBox();

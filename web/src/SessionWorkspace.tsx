@@ -7,7 +7,7 @@ import { Button } from './Button';
 import { Dialog, DialogActions, DialogDescription } from './Dialog';
 import { isRecord } from './responses';
 import { SubagentIcon, subagentColors, type SubagentColor } from './SubagentIcon';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 import { AsideIcon, ICON_STROKE } from './ui';
 
 const ACTIVE_POLL_INTERVAL_MS = 1_500;
@@ -179,7 +179,7 @@ export function SessionWorkspace({ chat, notify, onOpenSession, onOutputs, onSta
     const isCurrent = () => mounted.current && version === commandVersion.current && currentSession.current === targetSession;
     const optimisticState = { ...state, suspension: undefined };
     pendingSuspension.current = { sessionId: targetSession, key: suspension.toolCallId };
-    setResolving(true); setState(optimisticState); publishState(optimisticState);
+    setResolving(true); setState(optimisticState); publishState(optimisticState); setPanel(undefined);
     try {
       await chat.request(`/api/native/sessions/${encodeURIComponent(targetSession)}/command`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -392,12 +392,12 @@ function parseOutput(value: unknown, index: number): WorkspaceOutput[] {
 const styles = stylex.create({
   workspace: { position: 'absolute', zIndex: 7, left: 'max(16px, env(safe-area-inset-left))', right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(var(--composer-height, 76px) + 8px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, pointerEvents: 'none' },
   toolbar: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: '100%', pointerEvents: 'auto' },
-  chip: { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, minWidth: 0, padding: '6px 11px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 999, backgroundColor: tokens.canvas, boxShadow: 'none', color: tokens.muted, fontSize: '0.75rem', fontWeight: 550, whiteSpace: 'nowrap' },
-  attention: { display: 'flex', alignItems: 'center', gap: 8, width: 'min(100%, 440px)', minHeight: 40, padding: '8px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.primary, borderRadius: 14, backgroundColor: tokens.surface, color: tokens.text, boxShadow: 'none', pointerEvents: 'auto', textAlign: 'left', fontSize: '0.8125rem' },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, minWidth: 0, padding: '6px 11px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.pill, backgroundColor: tokens.canvas, boxShadow: 'none', color: tokens.muted, fontSize: '0.75rem', fontWeight: 550, whiteSpace: 'nowrap' },
+  attention: { display: 'flex', alignItems: 'center', gap: 8, width: 'min(100%, 440px)', minHeight: 40, padding: '8px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.primary, borderRadius: radius.lg, backgroundColor: tokens.surface, color: tokens.text, boxShadow: 'none', pointerEvents: 'auto', textAlign: 'left', fontSize: '0.8125rem' },
   spinner: { animationName: stylex.keyframes({ to: { transform: 'rotate(360deg)' } }), animationDuration: '1s', animationTimingFunction: 'linear', animationIterationCount: 'infinite' },
   list: { display: 'flex', flexDirection: 'column', gap: 10 },
   sectionTitle: { margin: '0 0 7px 2px', color: tokens.muted, fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' },
-  card: { padding: 14, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 16, backgroundColor: tokens.canvas },
+  card: { padding: 14, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.lg, backgroundColor: tokens.canvas },
   cardHeading: { display: 'flex', alignItems: 'flex-start', gap: 9, minWidth: 0 },
   cardIdentity: { display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column', gap: 2, fontSize: '0.875rem', overflowWrap: 'anywhere' },
   cardText: { margin: '9px 0 0', color: tokens.text, fontSize: '0.8125rem', lineHeight: 1.5, overflowWrap: 'anywhere' },
@@ -409,10 +409,10 @@ const styles = stylex.create({
   todo: { display: 'flex', alignItems: 'flex-start', gap: 9, padding: '9px 4px', color: tokens.text, fontSize: '0.875rem', lineHeight: 1.5 },
   label: { display: 'flex', flexDirection: 'column', gap: 7, color: tokens.muted, fontSize: '0.8125rem' },
   checkbox: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, color: tokens.text, fontSize: '0.8125rem' },
-  textarea: { width: '100%', resize: 'vertical', minHeight: 82, padding: '10px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 12, backgroundColor: tokens.canvas, color: tokens.text, fontSize: '0.9375rem', lineHeight: 1.5 },
-  answerInput: { width: '100%', minHeight: 40, padding: '8px 11px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 11, backgroundColor: tokens.canvas, color: tokens.text, fontSize: '0.875rem' },
+  textarea: { width: '100%', resize: 'vertical', minHeight: 82, padding: '10px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.md, backgroundColor: tokens.canvas, color: tokens.text, fontSize: '0.9375rem', lineHeight: 1.5 },
+  answerInput: { width: '100%', minHeight: 40, padding: '8px 11px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.md, backgroundColor: tokens.canvas, color: tokens.text, fontSize: '0.875rem' },
   questions: { display: 'flex', flexDirection: 'column', gap: 16 },
   question: { display: 'flex', flexDirection: 'column', gap: 7, margin: 0, padding: 0, borderWidth: 0, color: tokens.text, fontSize: '0.875rem' },
-  option: { display: 'flex', alignItems: 'center', gap: 9, minHeight: 44, padding: '9px 11px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 13, backgroundColor: tokens.canvas, color: tokens.text, overflowWrap: 'anywhere' },
+  option: { display: 'flex', alignItems: 'center', gap: 9, minHeight: 44, padding: '9px 11px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.md, backgroundColor: tokens.canvas, color: tokens.text, overflowWrap: 'anywhere' },
   selectedOption: { borderColor: tokens.primary, backgroundColor: tokens.hover },
 });

@@ -48,7 +48,8 @@ function optionalNumber(value: unknown) {
 
 export function parseModelConfig(value: unknown): ModelConfig {
   const item = record(value);
-  return { provider: text(item.provider), modelId: text(item.modelId), thinkingLevel: text(item.thinkingLevel), fastMode: boolean(item.fastMode) };
+  // Aside 2.0 은 fastMode 대신 speed('fast' | 'standard') 를 준다.
+  return { provider: text(item.provider), modelId: text(item.modelId), thinkingLevel: text(item.thinkingLevel), fastMode: item.fastMode !== undefined || item.speed === undefined ? boolean(item.fastMode) : text(item.speed) === 'fast' };
 }
 
 export function parseModels(value: unknown) {

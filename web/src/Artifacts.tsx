@@ -5,7 +5,7 @@ import { AnimatePresence } from 'motion/react';
 import { Button } from './Button';
 import { Dialog, DialogActions, DialogDescription } from './Dialog';
 import { Sheet, ICON_STROKE } from './ui';
-import { tokens } from './tokens.stylex';
+import { tokens, radius } from './tokens.stylex';
 
 type Artifact = { name: string; path: string; absolutePath: string; bytes: number; mtime: number; mime: string; kind: 'image' | 'pdf' | 'html' | 'text' | 'csv' | 'binary'; previewUrl: string };
 
@@ -168,13 +168,13 @@ const styles = stylex.create({
   subtitle: { margin: '3px 0 0', fontSize: '.75rem', color: tokens.muted },
   actions: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
   layout: { display: 'grid', gridTemplateColumns: 'minmax(180px, .8fr) minmax(0, 1.4fr)', gap: 12, minHeight: 420, '@media (max-width: 620px)': { gridTemplateColumns: '1fr', gridTemplateRows: 'minmax(130px, 32dvh) minmax(220px, 1fr)' } },
-  list: { overflowY: 'auto', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 16, minHeight: 0 },
+  list: { overflowY: 'auto', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.lg, minHeight: 0 },
   item: { display: 'flex', alignItems: 'center', width: '100%', minHeight: 58, gap: 10, padding: '8px 10px', borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: tokens.border, backgroundColor: 'transparent', color: tokens.muted, textAlign: 'left' },
   selectedItem: { backgroundColor: tokens.hover, color: tokens.primary },
   itemText: { display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column', gap: 2 },
   itemName: { color: tokens.text, fontSize: '.8125rem', fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   itemMeta: { color: tokens.muted, fontSize: '.6875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  preview: { display: 'flex', minWidth: 0, minHeight: 0, flexDirection: 'column', overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 16, backgroundColor: tokens.surface },
+  preview: { display: 'flex', minWidth: 0, minHeight: 0, flexDirection: 'column', overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.lg, backgroundColor: tokens.surface },
   previewHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 42, gap: 10, padding: '6px 10px', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: tokens.border, color: tokens.muted, fontSize: '.75rem' },
   previewPath: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   download: { display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0, color: tokens.text, textDecoration: 'none' },
@@ -191,5 +191,5 @@ const styles = stylex.create({
   emptyText: { margin: 0 },
   emptyLink: { color: tokens.primary },
   label: { display: 'flex', flexDirection: 'column', gap: 8, color: tokens.muted, fontSize: '.8125rem' },
-  input: { width: '100%', minHeight: 44, padding: '10px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: 12, backgroundColor: tokens.canvas, color: tokens.text, fontSize: '1rem' },
+  input: { width: '100%', minHeight: 44, padding: '10px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, borderRadius: radius.md, backgroundColor: tokens.canvas, color: tokens.text, fontSize: '1rem' },
 });

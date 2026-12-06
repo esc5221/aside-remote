@@ -1034,12 +1034,16 @@ palette so embedded visuals and native controls follow.
 
 ```
 variable                              role
---canvas --surface --bubble           page / panels and menus / user bubble, inline code
---text --muted                        primary / secondary text
---primary --primary-foreground        accent: send/primary buttons, pins, checks (default: --text / --canvas)
---border --control-border --hover     dividers / input borders / hover fill
+--canvas --surface --bubble           page / code blocks and notices / user bubble
+--sidebar --input                     conversation list / composer and fields
+--text --muted --faint                primary / secondary / tertiary (placeholders, times) text
+--primary --primary-foreground        send and primary buttons
+--border --line --control-border      subtle dividers / table and heading rules / input borders
+--hover --fill                        hover fill / selected rows, inline code, idle send button
+--link --focus                        links / keyboard focus ring
+--shadow-input --shadow-popover       composer ring and shadow / menus and sheets
 --primary-hover --danger --selection  primary button hover / destructive / text selection
---status-ok --status-off              connection dot
+--status-ok --status-warn --status-off   connection dots
 --syntax-keyword --syntax-string --syntax-number --syntax-title   code + chart colors
 --font-body                           response text font (also set from Settings)
 --font-code --code-line-height        code blocks (D2Coding)

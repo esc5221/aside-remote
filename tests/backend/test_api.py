@@ -157,3 +157,41 @@ class ApiTests(support.IsolatedBackendTest):
                 response = await client.get(f'/api/run-requests/{request_id}')
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), {"status": "started", "sessionId": support.SESSION_ID, "runId": "run-1"})
+
+
+class ModelSpeedTests(support.IsolatedBackendTest):
+    """Aside 2.0 reports speed instead of fastMode; the web client reads fastMode."""
+
+    async def asyncSetUp(self):
+        self.updates = []
+        available = [{"id": "m1", "name": "M1", "provider": "p", "availableThinkingLevels": ["low", "high"],
+                      "supportsFastMode": True}]
+        session_model = {"provider": "p", "modelId": "m1", "thinkingLevel": "high", "speed": "fast"}
+
+        async def call(method, params, **_):
+            if method == "models.listAvailable":
+                return available
+            if method == "settings.get":
+                return {"provider": "p", "modelId": "m1", "thinkingLevel": "low", "speed": "standard"}
+            if method == "sessions.get":
+                return {"model": session_model}
+            if method == "sessions.update":
+                self.updates.append(params["model"])
+                return {"model": params["model"]}
+            raise AssertionError(method)
+        self.native_call.side_effect = call
+
+    async def test_current_model_exposes_fast_mode_from_speed(self):
+        async with support.api_client() as client:
+            response = await client.get("/api/models")
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(response.json()["current"]["fastMode"], False)
+
+    async def test_selecting_a_model_keeps_the_speed_shape(self):
+        with patch("server.sessions.session_dir", return_value=self.root):
+            async with support.api_client() as client:
+                response = await client.put(f"/api/sessions/{support.SESSION_ID}/model",
+                                            json={"provider": "p", "modelId": "m1", "thinkingLevel": "low"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.updates, [{"provider": "p", "modelId": "m1", "thinkingLevel": "low", "speed": "fast"}])
+        self.assertIs(response.json()["fastMode"], True)

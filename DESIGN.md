@@ -1,11 +1,12 @@
 # Aside Remote — Mobile Conversation UI
 
-Aside uses a restrained, monochrome conversation interface inspired by ChatGPT on iOS. UI copy is English. Existing conversation content keeps its original language.
+Aside uses a restrained, monochrome conversation interface whose values follow the Claude web app (claude.ai, design system color v2, measured December 2026). UI copy is English. Existing conversation content keeps its original language.
 
 ## Reference and layout
 
-- Current reference: [ChatGPT for iOS](https://apps.apple.com/us/app/chatgpt/id6448311069), version 1.2026.272 listed on October 10, 2026. Store screenshots and public mobile screenshots inform the conversation shell, rounded composer, and outline controls; no ChatGPT branding or unsupported voice controls are included.
-- Mobile: a full-height conversation with a 64px header, independently scrolling messages, and an anchored composer. The conversation drawer opens modally below 821px.
+- Current reference: claude.ai Chat and Code (measured 2026-12-06 from computed styles at 1440 and 390 widths). Neutral surfaces, a three-step text opacity ladder, user-only bubbles, plain responses with a Latin serif face, and a 14px composer with an inset 1px ring. No Claude logo, name, or spark mark is used; the clay brand color is not used.
+- Earlier reference (until 2026-12): ChatGPT for iOS 1.2026.272.
+- Mobile: a full-height conversation with a 60px header, independently scrolling messages, and an anchored composer. The conversation drawer opens modally below 821px.
 - Desktop: a 288px conversation sidebar and the same conversation surface. Text is bounded to 736px and the composer to 768px.
 - Browser and settings open in accessible dialogs, presented as bottom sheets on phones. Browser captures preserve their source colors and aspect ratio. Conversation deletion requires explicit confirmation and remains blocked during a run.
 - Browser tab lists update automatically after a two-second delay between completed requests. Selected previews use a one-second delay, visible thumbnails ten seconds, and connection settings five seconds. Requests never overlap within a refresh loop, time out after sixty seconds, and retry automatically. Returning to the app or reconnecting the network triggers an immediate update. No refresh or pause controls are shown; hidden screens stop polling. Closed and sleeping tabs follow the latest tab list rather than stale selection data.
@@ -16,18 +17,19 @@ Aside uses a restrained, monochrome conversation interface inspired by ChatGPT o
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| Canvas | `#ffffff` | `#212121` |
-| Sidebar / composer / code | `#f7f7f7` | `#2f2f2f` |
-| User bubble | `#f1f1f1` | `#303030` |
-| Text | `#171717` | `#f3f3f3` |
-| Secondary text | `#666666` | `#b4b4b4` |
-| Border | `#e9e9e9` | `#414141` |
-| Hover | `#ededed` | `#3b3b3b` |
-| Error | `#b42318` | `#ff9b91` |
-| Composer / dialog radius | `28px` | `28px` |
-| User bubble radius | `24px` | `24px` |
+| Canvas | `#ffffff` | `#191919` |
+| Surface (code, notices) / sidebar | `#f9f9f9` / `#fafafa` | `#1f1f1f` |
+| Composer | `#ffffff` + inset ring 12% | `#303030` + inset ring 8% |
+| User bubble | ink 5% | white 6% |
+| Text / muted / faint | `#1a1a1a` / ink 60% / ink 47% | `#ededed` / white 57% / white 40% |
+| Border / line / hover / fill | ink 8% / 12% / 5% / 5% | white 7% / 12% / 7.5% / 15% |
+| Link / focus ring | `#1757ac` / `#257de0` | `#6aabf1` |
+| Primary (send, New) | `#191919` on `#fff` | `#efefef` on `#191919` |
+| Radius | 4 inline code · 6 small buttons · 8 rows, buttons, code blocks · 12 bubbles, cards · 14 composer · 16 sheets | same |
 
-Wanted Sans is the UI typeface and loads through the same-origin proxy. Code uses bundled D2Coding with a compact 1.4 line height. Body text uses 16px / 1.7; user messages use 16px / 1.55; header text uses 19px, weight 650. Inputs start at 16px and scale with the text-size setting to avoid iOS focus zoom.
+Wanted Sans is the UI typeface and loads through the same-origin proxy. Responses use Source Serif 4 for Latin text and fall back to Wanted Sans for Hangul (the Google CSS has no Hangul range), which matches how claude.ai responses render on a Mac. Code uses bundled D2Coding at 1.6 line height. Responses use 15px / 1.65 (Claude uses 1.4; mixed Hangul needs more), user messages 15px / 1.55, the header title 15px weight 500. Inputs scale with the text-size setting.
+
+`web/src/tokens.stylex.ts` defines `tokens` (colors), `radius` and `elevation`; component styles use them instead of literal values. `tests/unit/contrast.test.mjs` keeps text, muted and faint text at AA contrast on every surface of every preset.
 
 `global.css` owns the light/dark color values, reset, and Markdown descendant rules. `web/src/tokens.stylex.ts` exposes these colors and typography to component styles. StyleX extracts component styles at build time.
 
@@ -39,7 +41,7 @@ Settings → Appearance exposes a Dark mode switch and text sizes from 100% to 2
 - Follow-ups appear as right-aligned user bubbles inside the conversation, with a queue icon, Queued label, and ellipsis menu. The menu shows Edit message, Steer instead, and Cancel message; an idle response uses Send now instead of Steer instead. Editing holds delivery until Save or Cancel. There is one editor at a time, and the composer has no separate steering control or queue cards.
 - Existing conversations expose an ellipsis button in the toolbar. Its session sheet shows the title, session ID, and canonical conversation link, with actions to share the session or copy its link or ID. Sharing uses the device share sheet when available and copies the title, ID, and link otherwise. Canceling device sharing leaves the session sheet available. Links retain the server's existing authentication requirements; sharing does not publish a conversation or include an access token. Unsaved new conversations have no session menu.
 - No ornamental sparkles, robot marks, promotional cards, or artificial metrics appear in the interface.
-- Buttons expose accessible names without visible focus outlines. Scrollable conversation, code, and table regions support keyboard navigation. Dialogs trap focus and support Escape. Motion animates the sheet, drawer, backdrop, toast, attachment, and button transitions. Phone sheets close by dragging their handle downward; content scrolling does not start a drag. Exiting dialogs keep their native focus trap until the transition ends and restore focus to a connected trigger. Reduced-motion settings disable smooth scrolling and dragging and shorten opacity transitions.
+- Buttons expose accessible names. Keyboard focus shows a 2px focus-color outline; pointer focus does not. Scrollable conversation, code, and table regions support keyboard navigation. Dialogs trap focus and support Escape. Motion animates the sheet, drawer, backdrop, toast, attachment, and button transitions. Phone sheets close by dragging their handle downward; content scrolling does not start a drag. Exiting dialogs keep their native focus trap until the transition ends and restore focus to a connected trigger. Reduced-motion settings disable smooth scrolling and dragging and shorten opacity transitions.
 - General text and URLs wrap at any character. Tables and fenced code scroll within their own region and do not widen the app.
 - Auto-scroll follows incoming content while the reader is near the bottom. Scrolling upward preserves the reading position and shows a jump-to-latest control. Sending a new message returns to the latest turn.
 - Attachments show upload state, can be removed, and remain recoverable when a response fails to start. Resized PNG/WebP images preserve transparency; GIF files keep their animation.

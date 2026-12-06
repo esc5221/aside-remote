@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMot
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { getBrowserStreamUrl, getWebsiteUrl, isTabResponse, OPEN_IN_BROWSER_LABEL } from './browser';
 import type { BrowserTab } from './types';
-import { tokens } from './tokens.stylex';
+import { tokens, radius } from './tokens.stylex';
 import { ICON_STROKE } from './ui';
 import { useAutoRefresh } from './useAutoRefresh';
 
@@ -160,15 +160,15 @@ export function BrowserLive({ sessionId, request, onOpen, onClose, isVisible, pr
 
 const styles = stylex.create({
   bounds: { position: 'absolute', top: 'calc(var(--header-height) + 12px)', left: 'max(16px, env(safe-area-inset-left))', right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(var(--composer-height) + 62px)', pointerEvents: 'none', zIndex: 2 },
-  preview: { position: 'absolute', right: 0, bottom: 0, width: 'min(220px, 100%)', maxHeight: '100%', display: 'flex', flexDirection: 'column', padding: 0, borderRadius: 16, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, backgroundColor: tokens.canvas, color: tokens.text, overflow: 'hidden', pointerEvents: 'auto', touchAction: 'none', boxShadow: '0 6px 28px rgb(0 0 0 / .15)', textAlign: 'left', userSelect: 'none' },
+  preview: { position: 'absolute', right: 0, bottom: 0, width: 'min(220px, 100%)', maxHeight: '100%', display: 'flex', flexDirection: 'column', padding: 0, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, backgroundColor: tokens.canvas, color: tokens.text, overflow: 'hidden', pointerEvents: 'auto', touchAction: 'none', boxShadow: '0 6px 28px rgb(0 0 0 / .15)', textAlign: 'left', userSelect: 'none' },
   top: { display: 'flex', alignItems: 'center', minWidth: 0, minHeight: 40, flexShrink: 0, padding: '2px 6px 2px 10px', backgroundColor: tokens.canvas },
   handle: { display: 'flex', flex: 1, alignItems: 'center', alignSelf: 'stretch', minWidth: 0, padding: '0 6px 0 0', borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, touchAction: 'none', cursor: { default: 'grab', ':active': 'grabbing' } },
-  control: { display: 'grid', placeItems: 'center', width: 32, height: 36, flexShrink: 0, padding: 0, borderWidth: 0, borderRadius: 10, color: tokens.text, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, textDecoration: 'none' },
+  control: { display: 'grid', placeItems: 'center', width: 32, height: 36, flexShrink: 0, padding: 0, borderWidth: 0, borderRadius: radius.md, color: tokens.text, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, textDecoration: 'none' },
   title: { flex: 1, minWidth: 0, fontSize: '0.625rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 },
   frame: { position: 'relative', display: 'flex', width: '100%', minHeight: 0, aspectRatio: '4 / 3', padding: 0, borderWidth: 0, overflow: 'hidden', backgroundColor: tokens.surface, touchAction: 'none', cursor: 'grab' },
   image: { width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'top' },
   placeholder: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', fontSize: '0.6875rem', color: tokens.muted },
   previewActivity: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' },
-  spinner: { width: 20, height: 20, borderRadius: 999, borderWidth: 2, borderStyle: 'solid', borderColor: tokens.border, borderTopColor: tokens.text, animationName: stylex.keyframes({ to: { transform: 'rotate(360deg)' } }), animationDuration: '800ms', animationTimingFunction: 'linear', animationIterationCount: 'infinite' },
+  spinner: { width: 20, height: 20, borderRadius: radius.pill, borderWidth: 2, borderStyle: 'solid', borderColor: tokens.border, borderTopColor: tokens.text, animationName: stylex.keyframes({ to: { transform: 'rotate(360deg)' } }), animationDuration: '800ms', animationTimingFunction: 'linear', animationIterationCount: 'infinite' },
   srOnly: { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', borderWidth: 0 },
 });

@@ -3,7 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Check, ChevronDown } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { parseModelConfig, parseModels } from './responses';
-import { tokens } from './tokens.stylex';
+import { tokens, radius } from './tokens.stylex';
 import { ICON_STROKE, styles as ui } from './ui';
 import { Dialog } from './Dialog';
 import { Button } from './Button';
@@ -81,6 +81,8 @@ export function ModelPicker({ selection, disabled, isRunning }: {
   selection: ReturnType<typeof useModelSelection>; disabled: boolean; isRunning: boolean;
 }) {
   const [isOpen, setOpen] = useState(false);
+  // 터치는 입력창 포커스(키보드)를 지키려고 pointerdown 을 막는다. WebKit 은 그러면 click 을 안 보내므로 pointerup 에서 연다.
+  const touchOpenedRef = useRef(false);
   const current = selection.items.find(model => model.id === selection.current?.modelId && model.provider === selection.current.provider);
   const name = current?.name ?? selection.current?.modelId ?? 'Model';
   const providers = [...new Set(selection.items.map(model => model.provider))];
@@ -89,7 +91,7 @@ export function ModelPicker({ selection, disabled, isRunning }: {
   const open = () => { selection.reload(); setOpen(true); };
 
   return <>
-    <button type="button" aria-label={'Choose model, ' + name + (thinkingLabel ? ', ' + thinkingLabel : '')} aria-haspopup="dialog" aria-expanded={isOpen} disabled={disabled || selection.isUpdating} {...stylex.props(styles.trigger)} onPointerDown={event => { if (event.pointerType === 'touch') event.preventDefault(); }} onClick={open}>
+    <button type="button" aria-label={'Choose model, ' + name + (thinkingLabel ? ', ' + thinkingLabel : '')} aria-haspopup="dialog" aria-expanded={isOpen} disabled={disabled || selection.isUpdating} {...stylex.props(styles.trigger)} onPointerDown={event => { if (event.pointerType === 'touch') event.preventDefault(); }} onPointerUp={event => { if (event.pointerType !== 'touch') return; touchOpenedRef.current = true; open(); }} onClick={() => { if (touchOpenedRef.current) { touchOpenedRef.current = false; return; } open(); }}>
       <span {...stylex.props(styles.triggerText)}><span {...stylex.props(styles.name)}>{name}</span>{thinkingLabel && <span {...stylex.props(styles.effort)}>{thinkingLabel}</span>}</span><ChevronDown size={13} strokeWidth={ICON_STROKE} aria-hidden="true" />
     </button>
     <AnimatePresence>{isOpen && <Dialog key="models" title="Models" onClose={close}>
@@ -122,16 +124,16 @@ function sortModels(models: AvailableModel[]) {
 }
 
 const styles = stylex.create({
-  trigger: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 38, maxWidth: 190, minWidth: 0, padding: '0 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.controlBorder, borderRadius: 24, backgroundColor: { default: tokens.canvas, ':hover': tokens.hover }, color: tokens.text, fontSize: '0.8125rem', fontWeight: 500, pointerEvents: 'auto', '@media (max-width: 375px)': { maxWidth: 172 } },
+  trigger: { display: 'flex', alignItems: 'center', gap: 4, minHeight: 32, maxWidth: 220, minWidth: 0, padding: '0 8px', borderWidth: 0, borderRadius: radius.sm, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, fontSize: '0.8125rem', fontWeight: 450, pointerEvents: 'auto', '@media (max-width: 375px)': { maxWidth: 180 }, '@media (pointer: coarse)': { minHeight: 40 } },
   name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 },
   triggerText: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 },
-  effort: { fontSize: '0.75rem', color: tokens.muted },
+  effort: { fontSize: '0.8125rem', color: tokens.muted },
   note: { color: tokens.muted, fontSize: '0.8125rem', lineHeight: 1.5, margin: '0 0 14px' },
   group: { marginBottom: 16 },
   reasoning: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 12px', marginBottom: 20, color: tokens.muted, fontSize: '0.8125rem' },
-  effortSelect: { minHeight: 44, maxWidth: '55%', borderWidth: 0, borderRadius: 12, padding: '0 12px', backgroundColor: tokens.surface, color: tokens.text, fontFamily: 'inherit', fontSize: '0.875rem' },
+  effortSelect: { minHeight: 40, maxWidth: '55%', borderWidth: 0, borderRadius: radius.md, padding: '0 12px', backgroundColor: tokens.surface, color: tokens.text, fontFamily: 'inherit', fontSize: '0.875rem' },
   provider: { color: tokens.muted, fontSize: '0.75rem', fontWeight: 500, margin: '0 12px 6px' },
-  option: { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, padding: '10px 12px', borderWidth: 0, borderRadius: 12, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, textAlign: 'left', fontSize: '0.9375rem' },
-  selected: { backgroundColor: tokens.surface },
-  check: { color: tokens.primary, flexShrink: 0 },
+  option: { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, padding: '10px 12px', borderWidth: 0, borderRadius: radius.md, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, textAlign: 'left', fontSize: '0.9375rem' },
+  selected: { backgroundColor: tokens.fill },
+  check: { color: tokens.text, flexShrink: 0 },
 });

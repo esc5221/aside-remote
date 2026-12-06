@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import { ArrowUp, FileText, Mic, Plus, Square, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 import { ICON_STROKE, OPEN_DIALOG_SELECTOR, BrowserIcon, IconButton, styles as ui } from './ui';
 import type { RunOptions, UploadAttachment, UseChat } from './types';
 import { ModelPicker, useModelSelection } from './ModelPicker';
@@ -17,6 +17,8 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 const MAX_ATTACHMENTS = 12;
 const COMPACT_DRAFT_HEIGHT = 28;
 const MAX_DRAFT_HEIGHT = 160;
+const ENTER_HINT_KEY = 'asideEnterHintCount';
+const ENTER_HINT_LIMIT = 3;
 
 export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, textSize, isKeyboardOpen, runOptions }: {
   chat: UseChat; onBrowser: () => void; draft: string; setDraft: (value: string) => void; revision: number; notify: (text: string, kind?: 'error' | 'success') => void; textSize: number; isKeyboardOpen: boolean; runOptions?: RunOptions;
@@ -46,6 +48,10 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
     return () => { controller.abort(); window.removeEventListener('aside:preferences-changed', refreshPreference); };
   }, [chat.request, chat.isReady, chat.authError]);
   const [isAddingContext, setAddingContext] = useState(false);
+  const [isDraggingFiles, setDraggingFiles] = useState(false);
+  const dragDepthRef = useRef(0);
+  const [sentCount, setSentCount] = useState(() => { try { return Number(localStorage.getItem(ENTER_HINT_KEY)) || 0; } catch { return ENTER_HINT_LIMIT; } });
+  const showsEnterHint = sentCount < ENTER_HINT_LIMIT && matchMedia('(pointer: fine) and (min-width: 700px)').matches;
   const [isDictating, setDictating] = useState(false);
   const [speechRecognition] = useState<SpeechRecognitionConstructor | undefined>(() => {
     const browser = window as typeof window & { SpeechRecognition?: SpeechRecognitionConstructor; webkitSpeechRecognition?: SpeechRecognitionConstructor };
@@ -171,6 +177,7 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
       }
       return;
     }
+    if (sentCount < ENTER_HINT_LIMIT) { const next = sentCount + 1; setSentCount(next); try { localStorage.setItem(ENTER_HINT_KEY, String(next)); } catch { /* The hint simply shows again next time. */ } }
     const sentKeys = new Set(sentAttachments.map(attachment => attachment.key));
     pendingPreviewRevokesRef.current.push(...sentAttachments.flatMap(attachment => attachment.preview ? [attachment.preview] : []));
     attachmentRef.current = attachmentRef.current.filter(attachment => !sentKeys.has(attachment.key));
@@ -178,11 +185,7 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
   }
 
   return <footer ref={footerRef} id="composer" {...stylex.props(styles.footer, isExpanded && styles.expandedFooter)} onFocusCapture={() => setFocus(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(false); }}>
-    <div {...stylex.props(styles.tools)}>
-      <motion.button type="button" aria-haspopup="dialog" aria-label="Open browser" {...stylex.props(styles.browser)} whileTap={shouldReduceMotion ? undefined : { scale: .96 }} onPointerDown={event => { if (event.pointerType === 'touch') event.preventDefault(); }} onClick={onBrowser}><BrowserIcon size={17} /><span>Browser</span></motion.button>
-      <ModelPicker selection={modelSelection} disabled={!chat.isReady || chat.isOpening || chat.isSending || !!chat.authError} isRunning={chat.isRunning} />
-    </div>
-    <form {...stylex.props(styles.composer, isExpanded && styles.expandedComposer)} onSubmit={event => { event.preventDefault(); void submit(); }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void addFiles([...event.dataTransfer.files]); }}>
+    <form {...stylex.props(styles.composer, isExpanded && styles.expandedComposer)} onSubmit={event => { event.preventDefault(); void submit(); }} onDragEnter={event => { if (![...event.dataTransfer.types].includes('Files')) return; dragDepthRef.current += 1; setDraggingFiles(true); }} onDragLeave={() => { dragDepthRef.current = Math.max(0, dragDepthRef.current - 1); if (!dragDepthRef.current) setDraggingFiles(false); }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); dragDepthRef.current = 0; setDraggingFiles(false); void addFiles([...event.dataTransfer.files]); }}>
       <AnimatePresence initial={false} onExitComplete={flushPreviewRevokes}>
         {attachments.length > 0 && <motion.div key="attachments" {...stylex.props(styles.attachments)} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 82 }} exit={{ opacity: 0, height: 0 }} transition={{ duration: .18 }}>
           <AnimatePresence initial={false} onExitComplete={flushPreviewRevokes}>{attachments.map(attachment => <motion.div layout key={attachment.key} {...stylex.props(styles.attachment)} initial={{ opacity: 0, scale: .86, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .84, y: -6 }} transition={{ duration: .18, ease: [0.22, 1, 0.36, 1] }}>
@@ -192,14 +195,21 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
           </motion.div>)}</AnimatePresence>
         </motion.div>}
       </AnimatePresence>
-      <div {...stylex.props(styles.inputActions)}><IconButton label="Add to message" aria-haspopup="dialog" style={{ width: 36, height: 36 }} disabled={!chat.isReady || chat.isOpening || !!chat.authError} onClick={() => setAddingContext(true)}><Plus size={24} strokeWidth={ICON_STROKE} /></IconButton>{speechRecognition && <IconButton label={isDictating ? 'Stop dictation' : 'Dictate'} aria-pressed={isDictating} style={{ width: 36, height: 36 }} disabled={!chat.isReady || chat.isOpening || !!chat.authError} onClick={toggleDictation}><Mic size={21} strokeWidth={ICON_STROKE} /></IconButton>}</div>
-      <textarea ref={input} id="draft" aria-label="Message" placeholder={chat.authError ? 'Connect in Settings' : chat.isRunning ? 'Follow up' : 'Message'} rows={1} value={draft} disabled={!chat.isReady || chat.isOpening || !!chat.authError} {...stylex.props(styles.input, isExpanded && styles.expandedInput)} onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onPaste={event => { const files = [...event.clipboardData.files]; if (files.length) { event.preventDefault(); void addFiles(files); } }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { event.preventDefault(); void submit(); } }} />
+      <textarea ref={input} id="draft" aria-label="Message" placeholder={chat.authError ? 'Connect in Settings' : chat.isRunning ? 'Queue a follow-up' : (chat.sessionId ? 'Reply' : 'How can I help?') + (showsEnterHint ? '  ·  Enter to send, Shift+Enter for a new line' : '')} rows={1} value={draft} disabled={!chat.isReady || chat.isOpening || !!chat.authError} {...stylex.props(styles.input, isExpanded && styles.expandedInput)} onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onPaste={event => { const files = [...event.clipboardData.files]; if (files.length) { event.preventDefault(); void addFiles(files); } }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { event.preventDefault(); void submit(); } }} />
       <div {...stylex.props(styles.submitActions)}>{chat.isRunning && !hasInput
-        ? <motion.button key="stop" type="button" aria-label={chat.isStopping ? 'Stopping response' : 'Stop response'} title="Stop response" disabled={chat.isStopping} aria-busy={chat.isStopping} whileTap={shouldReduceMotion ? undefined : { scale: .88 }} {...stylex.props(styles.stop)} onPointerDown={event => { isTouchSubmissionRef.current = false; if (event.pointerType === 'touch') event.preventDefault(); }} onClick={event => { if (event.detail === 0 || !isTouchSubmissionRef.current) void chat.abort(); }}><Square size={13} fill="currentColor" /></motion.button>
-        : <motion.button key="send" type="submit" id="send" aria-label={submitLabel} title={submitLabel} disabled={!canSubmit} whileTap={shouldReduceMotion ? undefined : { scale: .88 }} {...stylex.props(styles.send)} onPointerDown={event => { isTouchSubmissionRef.current = event.pointerType === 'touch'; event.preventDefault(); if (isTouchSubmissionRef.current) void submit(); }} onClick={event => { if (isTouchSubmissionRef.current && event.detail > 0) event.preventDefault(); }}><ArrowUp size={22} strokeWidth={2.2} /></motion.button>}</div>
+        ? <motion.button key="stop" type="button" aria-label={chat.isStopping ? 'Stopping response' : 'Stop response'} title="Stop response" disabled={chat.isStopping} aria-busy={chat.isStopping} whileTap={shouldReduceMotion ? undefined : { scale: .88 }} {...stylex.props(styles.stop)} onPointerDown={event => { isTouchSubmissionRef.current = false; if (event.pointerType === 'touch') event.preventDefault(); }} onClick={event => { if (event.detail === 0 || !isTouchSubmissionRef.current) void chat.abort(); }}><Square size={11} fill="currentColor" /><span aria-hidden="true">Stop</span></motion.button>
+        : <motion.button key="send" type="submit" id="send" aria-label={submitLabel} title={submitLabel} disabled={!canSubmit} whileTap={shouldReduceMotion ? undefined : { scale: .88 }} {...stylex.props(styles.send, canSubmit && styles.sendReady, shouldQueue && hasDraftContent && styles.sendLabeled)} onPointerDown={event => { isTouchSubmissionRef.current = event.pointerType === 'touch'; event.preventDefault(); if (isTouchSubmissionRef.current) void submit(); }} onClick={event => { if (isTouchSubmissionRef.current && event.detail > 0) event.preventDefault(); }}>{shouldQueue && hasDraftContent ? <><ArrowUp size={16} strokeWidth={2.2} /><span aria-hidden="true">{chat.isRunning && followUpBehavior === 'steer' ? 'Steer' : 'Queue'}</span></> : <ArrowUp size={18} strokeWidth={2.2} />}</motion.button>}</div>
+      <AnimatePresence>{isDraggingFiles && <motion.div key="drop" aria-hidden="true" {...stylex.props(styles.dropZone)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .12 }}>Drop files to attach</motion.div>}</AnimatePresence>
       <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/webm,text/*,.md,.json,.xml,.yaml,.yml,.toml,.js,.jsx,.ts,.tsx,.py,.rb,.go,.rs,.java,.kt,.c,.cc,.cpp,.h,.hpp,.docx,.xlsx,.pptx" multiple hidden onChange={event => { void addFiles([...event.target.files || []]); event.target.value = ''; }} />
       <input ref={element => { folderInput.current = element; element?.setAttribute('webkitdirectory', ''); }} type="file" multiple hidden onChange={event => { void addFiles([...event.target.files || []]); event.target.value = ''; }} />
     </form>
+    <div {...stylex.props(styles.tools)}>
+      <IconButton label="Add to message" aria-haspopup="dialog" style={{ width: 32, height: 32 }} disabled={!chat.isReady || chat.isOpening || !!chat.authError} onClick={() => setAddingContext(true)}><Plus size={19} strokeWidth={ICON_STROKE} /></IconButton>
+      {speechRecognition && <IconButton label={isDictating ? 'Stop dictation' : 'Dictate'} aria-pressed={isDictating} style={{ width: 32, height: 32 }} disabled={!chat.isReady || chat.isOpening || !!chat.authError} onClick={toggleDictation}><Mic size={17} strokeWidth={ICON_STROKE} /></IconButton>}
+      <motion.button type="button" aria-haspopup="dialog" aria-label="Open browser" {...stylex.props(styles.browser)} whileTap={shouldReduceMotion ? undefined : { scale: .96 }} onPointerDown={event => { if (event.pointerType === 'touch') event.preventDefault(); }} onClick={onBrowser}><BrowserIcon size={16} /><span>Browser</span></motion.button>
+      <span {...stylex.props(styles.toolSpacer)} />
+      <ModelPicker selection={modelSelection} disabled={!chat.isReady || chat.isOpening || chat.isSending || !!chat.authError} isRunning={chat.isRunning} />
+    </div>
     <AnimatePresence>{isAddingContext && <ContextPicker request={chat.request} sessionId={chat.sessionId} onSelect={addContext} onChooseFiles={() => fileInput.current?.click()} onChooseFolder={() => folderInput.current?.click()} onClose={() => setAddingContext(false)} />}</AnimatePresence>
   </footer>;
 }
@@ -219,23 +229,26 @@ async function resizeImage(file: File) {
 }
 
 const styles = stylex.create({
-  footer: { position: 'absolute', bottom: 0, left: 0, width: '100%', zIndex: 3, pointerEvents: 'none', padding: '6px max(32px, env(safe-area-inset-right)) var(--composer-bottom-padding, max(18px, env(safe-area-inset-bottom))) max(32px, env(safe-area-inset-left))', '@media (max-width: 375px)': { paddingLeft: 20, paddingRight: 20 } },
-  expandedFooter: { paddingLeft: 'max(16px, env(safe-area-inset-left))', paddingRight: 'max(16px, env(safe-area-inset-right))' },
-  tools: { display: 'var(--composer-tools-display, none)', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10, minWidth: 0 },
-  composer: { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'center', width: '100%', maxWidth: 736, margin: '0 auto', borderRadius: 28, backgroundColor: tokens.surface, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, padding: '2px 4px', minWidth: 0, pointerEvents: 'auto' },
-  expandedComposer: { borderRadius: 28, padding: 8 },
-  input: { display: 'block', width: '100%', resize: 'none', borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, fontSize: '1rem', lineHeight: 1.5, minHeight: COMPACT_DRAFT_HEIGHT, maxHeight: MAX_DRAFT_HEIGHT, overflowY: 'auto', overflowWrap: 'anywhere', padding: '2px 4px', '::placeholder': { color: tokens.muted } },
-  expandedInput: { order: -1, gridColumn: '1 / -1', minHeight: 44, padding: '8px 10px 12px' },
-  browser: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 38, padding: '0 12px', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.controlBorder, borderRadius: 24, backgroundColor: { default: tokens.canvas, ':hover': tokens.hover }, color: tokens.text, fontSize: '0.8125rem', fontWeight: 500, pointerEvents: 'auto' },
-  inputActions: { display: 'flex', alignItems: 'center', gap: 0 },
-  submitActions: { display: 'flex', gridColumn: 3, alignItems: 'center', gap: 4, minWidth: 0 },
-  stop: { width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.primary, backgroundColor: tokens.primary, color: tokens.primaryForeground, flexShrink: 0 },
-  send: { width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderWidth: 0, backgroundColor: tokens.primary, color: tokens.primaryForeground, flexShrink: 0 },
-  attachments: { order: -2, gridColumn: '1 / -1', display: 'flex', gap: 10, overflowX: 'auto', padding: '0 10px 10px', maxWidth: '100%', minWidth: 0 },
-  attachment: { position: 'relative', width: 72, height: 72, flexShrink: 0 },
-  thumbnail: { width: '100%', height: '100%', objectFit: 'cover', borderRadius: 14 },
-  fileAttachment: { display: 'flex', width: '100%', height: '100%', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6, borderRadius: 14, backgroundColor: tokens.surface, color: tokens.muted, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border },
-  fileName: { width: '100%', overflow: 'hidden', color: tokens.text, fontSize: '.625rem', lineHeight: 1.2, textAlign: 'center', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  remove: { position: 'absolute', right: -4, top: -4, width: 28, height: 28, borderRadius: '50%', color: tokens.canvas, backgroundColor: tokens.text, borderWidth: 2, borderStyle: 'solid', borderColor: tokens.surface, display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  uploadState: { position: 'absolute', left: 0, bottom: 0, width: '100%', borderRadius: '0 0 14px 14px', padding: 5, backgroundColor: 'rgb(0 0 0 / .6)', color: tokens.mediaWhite, fontSize: '0.625rem', textAlign: 'center' },
+  footer: { position: 'absolute', bottom: 0, left: 0, width: '100%', zIndex: 3, pointerEvents: 'none', padding: '6px max(24px, env(safe-area-inset-right)) var(--composer-bottom-padding, max(10px, env(safe-area-inset-bottom))) max(24px, env(safe-area-inset-left))', background: 'linear-gradient(to bottom, transparent, var(--canvas) 18px)', '@media (max-width: 375px)': { paddingLeft: 14, paddingRight: 14 } },
+  expandedFooter: { paddingLeft: 'max(14px, env(safe-area-inset-left))', paddingRight: 'max(14px, env(safe-area-inset-right))' },
+  tools: { display: 'flex', alignItems: 'center', gap: 2, width: '100%', maxWidth: 736, margin: '6px auto 0', minWidth: 0, pointerEvents: 'auto', color: tokens.muted },
+  toolSpacer: { flex: 1 },
+  composer: { position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'end', gap: 8, width: '100%', maxWidth: 736, margin: '0 auto', borderRadius: radius.xl, backgroundColor: tokens.input, boxShadow: elevation.input, padding: '8px 8px 8px 16px', minWidth: 0, pointerEvents: 'auto' },
+  expandedComposer: { padding: '10px 8px 8px 16px' },
+  input: { display: 'block', width: '100%', resize: 'none', borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, fontSize: '.9375rem', lineHeight: 1.5, minHeight: COMPACT_DRAFT_HEIGHT, maxHeight: MAX_DRAFT_HEIGHT, overflowY: 'auto', overflowWrap: 'anywhere', padding: '4px 0', alignSelf: 'center', '::placeholder': { color: tokens.faint } },
+  expandedInput: { minHeight: 44, padding: '4px 0 8px' },
+  browser: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 32, padding: '0 8px', borderWidth: 0, borderRadius: radius.sm, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.muted, fontSize: '0.8125rem', fontWeight: 450, pointerEvents: 'auto', '@media (pointer: coarse)': { minHeight: 40 } },
+  submitActions: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 },
+  stop: { height: 32, minWidth: 32, padding: '0 12px', borderRadius: radius.pill, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 0, backgroundColor: tokens.primary, color: tokens.primaryForeground, fontSize: '.8125rem', fontWeight: 500, flexShrink: 0 },
+  send: { width: 32, height: 32, borderRadius: radius.md, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 0, backgroundColor: tokens.fill, color: tokens.faint, flexShrink: 0, ':disabled': { opacity: 1 } },
+  sendReady: { backgroundColor: tokens.primary, color: tokens.primaryForeground },
+  sendLabeled: { width: 'auto', padding: '0 10px', fontSize: '.8125rem', fontWeight: 500 },
+  dropZone: { position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: radius.xl, borderWidth: 1.5, borderStyle: 'dashed', borderColor: tokens.focus, backgroundColor: 'color-mix(in srgb, var(--input) 88%, var(--focus))', color: tokens.text, fontSize: '.875rem', pointerEvents: 'none' },
+  attachments: { order: -2, gridColumn: '1 / -1', display: 'flex', gap: 10, overflowX: 'auto', padding: '4px 0 8px', maxWidth: '100%', minWidth: 0 },
+  attachment: { position: 'relative', width: 64, height: 64, flexShrink: 0 },
+  thumbnail: { width: '100%', height: '100%', objectFit: 'cover', borderRadius: radius.md },
+  fileAttachment: { display: 'flex', width: '100%', height: '100%', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6, borderRadius: radius.md, backgroundColor: tokens.fill, color: tokens.muted },
+  fileName: { width: '100%', overflow: 'hidden', color: tokens.text, fontSize: '.6875rem', lineHeight: 1.2, textAlign: 'center', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  remove: { position: 'absolute', right: -4, top: -4, width: 24, height: 24, borderRadius: '50%', color: tokens.canvas, backgroundColor: tokens.text, borderWidth: 2, borderStyle: 'solid', borderColor: tokens.input, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  uploadState: { position: 'absolute', left: 0, bottom: 0, width: '100%', borderRadius: '0 0 8px 8px', padding: 4, backgroundColor: 'rgb(0 0 0 / .6)', color: tokens.mediaWhite, fontSize: '0.6875rem', textAlign: 'center' },
 });

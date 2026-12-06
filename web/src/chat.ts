@@ -208,6 +208,7 @@ export const useChat = (): UseChat => {
   const [pendingPrompt, setPendingPrompt] = useState<string>()
   const [pendingAttachments, setPendingAttachments] = useState<UploadAttachment[]>([])
   const [recoveredDraft, setRecoveredDraft] = useState<string>()
+  const [runError, setRunError] = useState<{ sessionId: string; message: string }>()
   const [recoveredAttachments, setRecoveredAttachments] = useState<UploadAttachment[]>([])
   const [searchQuery, setSearchQueryState] = useState("")
   const [sessions, setSessions] = useState<ChatSession[]>([])
@@ -914,7 +915,7 @@ export const useChat = (): UseChat => {
                 pendingAttachmentsRef.current = []
                 pushToast(`${payload.error ?? "The response couldn't start."} Your message was restored.`)
               } else if (payload.error) {
-                pushToast(payload.error)
+                setRunError({ sessionId: payload.sessionId ?? "", message: payload.error })
               }
             })
             .catch(() => {
@@ -1005,6 +1006,7 @@ export const useChat = (): UseChat => {
       if (!text && attachments.length === 0) return false
       const selectedSessionId = sessionIdRef.current
       if (activeSendRef.current) return false
+      setRunError(undefined)
       const generation = openGenerationRef.current
       const requestId = createRequestId()
       activeSendRef.current = requestId
@@ -1582,6 +1584,8 @@ export const useChat = (): UseChat => {
     pendingAttachments,
     recoveredDraft,
     recoveredAttachments,
+    runError: runError && runError.sessionId === sessionId ? runError.message : undefined,
+    clearRunError: () => setRunError(undefined),
     searchQuery,
     sessions,
     messages,

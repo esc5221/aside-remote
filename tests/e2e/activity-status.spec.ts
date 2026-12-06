@@ -47,7 +47,7 @@ test('conversation status shows unread completed, prioritizes running, and leave
     const dot = status.firstElementChild;
     if (!(dot instanceof HTMLElement)) return false;
     const probe = document.createElement('span');
-    probe.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--primary');
+    probe.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--focus');
     document.body.append(probe);
     const matches = getComputedStyle(dot).backgroundColor === getComputedStyle(probe).backgroundColor;
     probe.remove();

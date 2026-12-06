@@ -156,6 +156,15 @@ async def api_update_session(session_id: str, payload: dict):
             raise HTTPException(502, "Could not update the conversation.")
 
 
+def _is_fast(model: dict) -> bool:
+    """Aside 2.0 stores speed ('fast' | 'standard'); 1.x stored fastMode."""
+    return bool(model.get("fastMode")) or model.get("speed") == "fast"
+
+
+def _with_fast_mode(model: dict) -> dict:
+    return {**model, "fastMode": _is_fast(model)}
+
+
 @app.get("/api/models", dependencies=[Auth])
 async def api_models(session_id: str | None = None):
     try:
@@ -170,7 +179,7 @@ async def api_models(session_id: str | None = None):
         return {"items": [{"id": model["id"], "name": model["name"], "provider": model["provider"],
                            "thinkingLevels": model["availableThinkingLevels"],
                            "supportsFastMode": model["supportsFastMode"]} for model in available],
-                "current": current}
+                "current": _with_fast_mode(current)}
     except HTTPException:
         raise
     except Exception:
@@ -201,10 +210,15 @@ async def api_select_model(session_id: str, payload: dict):
                      "thinkingLevel": thinking_level if thinking_level is not None
                          else current["thinkingLevel"] if current["thinkingLevel"] in levels
                          else "high" if "high" in levels else levels[0],
-                     "fastMode": bool(current["fastMode"] and selected["supportsFastMode"])}
+                     }
+            fast = _is_fast(current) and bool(selected["supportsFastMode"])
+            if "speed" in current:
+                model["speed"] = "fast" if fast else "standard"
+            else:
+                model["fastMode"] = fast
             updated = await daemon.call("sessions.update", {"accountId": ACCOUNT_ID,
                 "sessionId": session_id, "model": model}, mutation=True)
-        return updated["model"]
+        return _with_fast_mode(updated["model"])
     except HTTPException:
         raise
     except Exception:

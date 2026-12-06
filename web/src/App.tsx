@@ -2,13 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal } from 'react-dom';
 import type { VirtuosoHandle } from 'react-virtuoso';
 import * as stylex from '@stylexjs/stylex';
-import { ArrowDown, Check, CircleAlert, Ellipsis, Menu, PanelLeftClose, PanelLeftOpen, SquarePen, X } from 'lucide-react';
+import { ArrowDown, Check, CircleAlert, Ellipsis, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, SquarePen, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion, usePresence, useReducedMotion } from 'motion/react';
 import { useChat } from './chat';
 import { isRecord } from './responses';
 import { usePushNotifications } from './notifications';
 import type { ChatSession, Toast, RunOptions } from './types';
-import { tokens } from './tokens.stylex';
+import { tokens, radius, elevation } from './tokens.stylex';
 import { Sidebar } from './Sidebar';
 import { Composer } from './Composer';
 import { Button } from './Button';
@@ -70,11 +70,21 @@ export function App() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const effectiveFilesSessionId = filesSessionId ?? chat.sessionId;
-  const sessionTitle = chat.sessions.find(session => session.id === chat.sessionId)?.title || (chat.sessionId ? 'Conversation' : 'New chat');
+  const listedTitle = chat.sessions.find(session => session.id === chat.sessionId)?.title;
+  const firstPrompt = chat.messages.find(message => message.role === 'user')?.blocks.flatMap(block => block.type === 'text' ? [block.text] : []).join(' ').replace(/^\[첨부 (?:이미지|파일)\][\s\S]*?\n\n/, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const sessionTitle = listedTitle || firstPrompt || (chat.sessionId ? 'Conversation' : 'New chat');
+  const [unseenCount, setUnseenCount] = useState(0);
+  const seenCountRef = useRef(0);
+  const visibleMessageCount = chat.messages.filter(message => message.role === 'user' || message.role === 'assistant' && message.blocks.some(block => block.type === 'text')).length;
   const toasts = [...chat.toasts, ...localToasts].sort((first, second) => first.createdAt - second.createdAt);
 
   const isAtBottomRef = useRef(true);
-  function changeAtBottom(isAtBottom: boolean) { isAtBottomRef.current = isAtBottom; setCanJump(!isAtBottom); }
+  function changeAtBottom(isAtBottom: boolean) { isAtBottomRef.current = isAtBottom; setCanJump(!isAtBottom); if (isAtBottom) { seenCountRef.current = visibleMessageCount; setUnseenCount(0); } }
+  useEffect(() => {
+    if (isAtBottomRef.current) { seenCountRef.current = visibleMessageCount; setUnseenCount(0); }
+    else setUnseenCount(Math.max(0, visibleMessageCount - seenCountRef.current));
+  }, [visibleMessageCount]);
+  useEffect(() => { seenCountRef.current = 0; setUnseenCount(0); }, [chat.sessionId]);
 
   function notify(message: string, kind: 'success' | 'error' = 'success') {
     const id = crypto.randomUUID(); setLocalToasts(current => [...current, { id, createdAt: Date.now(), message, tone: kind }]);
@@ -263,14 +273,15 @@ export function App() {
     <main aria-label="Chat" {...stylex.props(styles.main)}>
       <div className="sr-only" role="status" aria-atomic="true">{announcement}</div>
       <header ref={headerRef} id="header" {...stylex.props(styles.header)}>
-        <div {...stylex.props(styles.headerLeft)}><span {...stylex.props(styles.desktopMenu)}><IconButton label={isDesktopSidebarOpen ? 'Hide conversations' : 'Show conversations'} style={{ width: 40, height: 40 }} aria-controls="desktop-conversations" aria-expanded={isDesktopSidebarOpen} onClick={() => setDesktopSidebarOpen(open => !open)}>{isDesktopSidebarOpen ? <PanelLeftClose size={24} strokeWidth={ICON_STROKE} aria-hidden="true" /> : <PanelLeftOpen size={24} strokeWidth={ICON_STROKE} aria-hidden="true" />}</IconButton></span><span {...stylex.props(styles.mobileMenu)}><IconButton label="Open conversations" style={{ width: 40, height: 40 }} aria-haspopup="dialog" aria-expanded={isDrawer} onClick={() => setDrawer(true)}><Menu size={24} strokeWidth={ICON_STROKE} aria-hidden="true" /></IconButton></span><div {...stylex.props(styles.heading)}><span title={sessionTitle} {...stylex.props(styles.title)}>{sessionTitle}</span></div></div>
-        <div {...stylex.props(styles.headerActions)}><IconButton label="New chat" style={{ height: 40 }} onClick={newChat}><SquarePen size={23} strokeWidth={ICON_STROKE} aria-hidden="true" /></IconButton>{chat.sessionId && !chat.authError && <IconButton disabled={!chat.isReady || chat.isOpening} label={SESSION_MENU_LABEL} style={{ height: 40 }} aria-haspopup="menu" aria-expanded={menuSession?.id === chat.sessionId} onClick={event => { const id = chat.sessionId; if (menuSession) setMenuSession(undefined); else if (id) setMenuSession({ id, title: sessionTitle, anchor: event.currentTarget }); }}><Ellipsis aria-hidden="true" size={23} strokeWidth={ICON_STROKE} /></IconButton>}</div>
+        <div {...stylex.props(styles.headerLeft)}><span {...stylex.props(styles.desktopMenu)}><IconButton label={isDesktopSidebarOpen ? 'Hide conversations' : 'Show conversations'} style={{ width: 40, height: 40 }} aria-controls="desktop-conversations" aria-expanded={isDesktopSidebarOpen} onClick={() => setDesktopSidebarOpen(open => !open)}>{isDesktopSidebarOpen ? <PanelLeftClose size={20} strokeWidth={ICON_STROKE} aria-hidden="true" /> : <PanelLeftOpen size={20} strokeWidth={ICON_STROKE} aria-hidden="true" />}</IconButton></span><span {...stylex.props(styles.mobileMenu)}><IconButton label="Open conversations" style={{ width: 40, height: 40 }} aria-haspopup="dialog" aria-expanded={isDrawer} onClick={() => setDrawer(true)}><Menu size={20} strokeWidth={ICON_STROKE} aria-hidden="true" /></IconButton></span><div {...stylex.props(styles.heading)}><span title={sessionTitle} {...stylex.props(styles.title)}>{sessionTitle}</span></div></div>
+        <div {...stylex.props(styles.headerActions)}><IconButton label="New chat" style={{ height: 40 }} onClick={newChat}><SquarePen size={19} strokeWidth={ICON_STROKE} aria-hidden="true" /></IconButton>{chat.sessionId && !chat.authError && <IconButton disabled={!chat.isReady || chat.isOpening} label={SESSION_MENU_LABEL} style={{ height: 40 }} aria-haspopup="menu" aria-expanded={menuSession?.id === chat.sessionId} onClick={event => { const id = chat.sessionId; if (menuSession) setMenuSession(undefined); else if (id) setMenuSession({ id, title: sessionTitle, anchor: event.currentTarget }); }}><Ellipsis aria-hidden="true" size={20} strokeWidth={ICON_STROKE} /></IconButton>}</div>
       </header>
       {chat.authError && <div role="alert" {...stylex.props(styles.notice)}><span>Connect to load your conversations.</span><button {...stylex.props(styles.noticeAction)} onClick={() => openPanel('settings')}>Settings</button></div>}
       {chat.isReady && !chat.isConnected && !chat.authError && <div role="status" {...stylex.props(styles.connectionNotice)}>Reconnecting… You can still send a message.</div>}
+      {runOptions?.mode === 'incognito' && !chat.sessionId && <div role="status" {...stylex.props(styles.incognito)}><EyeOff size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />Incognito chat</div>}
       <div {...stylex.props(styles.scrollRegion)}>
-        {chat.isOpening || !chat.isReady ? <ConversationLoading /> : chat.messages.length || chat.pendingPrompt !== undefined || chat.isRunning || chat.liveAssistant?.text ? <Suspense fallback={<ConversationLoading />}><Messages key={chat.sessionId} chat={chat} listRef={listRef} onAtBottomChange={changeAtBottom} notify={notify} onZoom={setZoom} onOpenSession={openSession} onComposeContext={composeContext} onAskSidechat={askSidechat} agentIds={workspaceState?.sessionId === chat.sessionId ? workspaceState?.agents.map(agent => agent.id) : undefined} /></Suspense> : <div {...stylex.props(styles.empty)}><h1 {...stylex.props(styles.emptyTitle)}>What’s on your mind?</h1></div>}
-        <AnimatePresence>{canJump && !chat.isOpening && <motion.button key="jump" aria-label="Scroll to latest message" {...stylex.props(styles.jump)} initial={{ opacity: 0, scale: .86, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .9, y: 6 }} transition={{ duration: .16 }} whileTap={{ scale: .9 }} onClick={() => listRef.current?.scrollToIndex(latestMessage)}><ArrowDown size={19} strokeWidth={ICON_STROKE} /></motion.button>}</AnimatePresence>
+        {chat.isOpening || !chat.isReady ? <ConversationLoading /> : chat.messages.length || chat.pendingPrompt !== undefined || chat.isRunning || chat.liveAssistant?.text ? <Suspense fallback={<ConversationLoading />}><Messages key={chat.sessionId} chat={chat} listRef={listRef} onAtBottomChange={changeAtBottom} notify={notify} onZoom={setZoom} onOpenSession={openSession} onComposeContext={composeContext} onAskSidechat={askSidechat} agentIds={workspaceState?.sessionId === chat.sessionId ? workspaceState?.agents.map(agent => agent.id) : undefined} /></Suspense> : <EmptyState prompts={recentPrompts(chat.sessions)} onPick={prompt => { setDraft(prompt); requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('#draft')?.focus({ preventScroll: true })); }} />}
+        <AnimatePresence>{canJump && !chat.isOpening && <motion.button key="jump" aria-label="Scroll to latest message" {...stylex.props(styles.jump)} initial={{ opacity: 0, scale: .86, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .9, y: 6 }} transition={{ duration: .16 }} whileTap={{ scale: .9 }} onClick={() => listRef.current?.scrollToIndex(latestMessage)}><ArrowDown size={18} strokeWidth={ICON_STROKE} />{unseenCount > 0 && <span {...stylex.props(styles.jumpCount)} aria-label={`${unseenCount} new`}>{unseenCount > 9 ? '9+' : unseenCount}</span>}</motion.button>}</AnimatePresence>
         {chat.sessionId && chat.isReady && !chat.isOpening && !chat.authError && <BrowserLive key={chat.sessionId} sessionId={chat.sessionId} request={chat.request} isVisible={!panel && !isDrawer && !menuSession && !deleteTarget && !zoom} previewTargetId={browserPreviewTarget} onOpen={targetId => openPanel('browser', targetId)} onClose={() => setBrowserPreviewTarget(undefined)} />}
       </div>
       {chat.isReady && !chat.isOpening && !chat.authError && <SessionWorkspace showToolbar={false} requestedPanel={requestedWorkspacePanel} onHeightChange={changeWorkspaceHeight} chat={chat} notify={notify} onOpenSession={openSession} onOutputs={() => openPanel('files')} onStateChange={setWorkspaceState} />}
@@ -292,9 +303,32 @@ function ConversationLoading() {
   return <div role="region" aria-label="Conversation" aria-busy="true" {...stylex.props(styles.conversationLoading)}>
     <span className="sr-only" role="status">Loading messages…</span>
     <motion.div aria-hidden="true" {...stylex.props(styles.messageSkeleton)} animate={shouldReduceMotion ? undefined : { opacity: [.45, .8, .45] }} transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}>
-      {[88, 72, 48].map(width => <div key={width} style={{ width: `${width}%` }} {...stylex.props(styles.skeletonLine)} />)}
+      <div {...stylex.props(styles.skeletonBubble)} />
+      {[92, 84, 58].map(width => <div key={width} style={{ width: `${width}%` }} {...stylex.props(styles.skeletonLine)} />)}
+      <div {...stylex.props(styles.skeletonBubble, styles.skeletonBubbleShort)} />
     </motion.div>
   </div>;
+}
+
+function recentPrompts(sessions: ChatSession[]) {
+  const seen = new Set<string>();
+  return sessions.flatMap(session => {
+    const prompt = (session.lastPrompt || '').replace(/\s+/g, ' ').trim();
+    if (!prompt || prompt.length > 160 || prompt.startsWith('[첨부') || seen.has(prompt)) return [];
+    seen.add(prompt); return [prompt];
+  }).slice(0, 3);
+}
+
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 5 ? 'Working late?' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function EmptyState({ prompts, onPick }: { prompts: string[]; onPick: (prompt: string) => void }) {
+  return <div {...stylex.props(styles.empty)}><div {...stylex.props(styles.emptyInner)}>
+    <h1 {...stylex.props(styles.emptyTitle)}>{greeting()}</h1>
+    {prompts.length > 0 && <div {...stylex.props(styles.recentPrompts)} aria-label="Recent prompts">{prompts.map(prompt => <button key={prompt} type="button" {...stylex.props(styles.recentPrompt)} title={prompt} onClick={() => onPick(prompt)}>{prompt}</button>)}</div>}
+  </div></div>;
 }
 
 function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: string) => void }) {
@@ -356,33 +390,40 @@ const styles = stylex.create({
   app: { display: 'flex', width: '100%', height: '100dvh', overflow: 'hidden', position: 'fixed', top: 0, left: 0, color: tokens.text, backgroundColor: tokens.canvas },
   desktopSidebar: { width: 288, flexShrink: 0, height: '100%', borderRightWidth: 1, borderRightStyle: 'solid', borderRightColor: tokens.border, '@media (max-width: 820px)': { display: 'none' } },
   main: { display: 'flex', flexDirection: 'column', position: 'relative', height: '100%', minHeight: 0, minWidth: 0, flex: 1 },
-  header: { position: 'absolute', top: 0, left: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 68, padding: 'calc(12px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left))', backgroundColor: tokens.canvas, zIndex: 3, pointerEvents: 'none' },
-  headerLeft: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 },
+  header: { position: 'absolute', top: 0, left: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 60, padding: 'calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left))', backgroundColor: tokens.canvas, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: tokens.border, zIndex: 3, pointerEvents: 'none' },
+  headerLeft: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 },
   heading: { display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 },
   headerActions: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, pointerEvents: 'auto' },
   sidebarHidden: { display: 'none' },
   desktopMenu: { display: 'inline-flex', pointerEvents: 'auto', '@media (max-width: 820px)': { display: 'none' } },
   mobileMenu: { display: 'none', pointerEvents: 'auto', '@media (max-width: 820px)': { display: 'inline-flex' } },
-  title: { fontSize: '1.0625rem', lineHeight: 1.25, fontWeight: 650, letterSpacing: '-.35px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  title: { fontSize: '.9375rem', lineHeight: 1.3, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   subtitle: { color: tokens.muted, fontSize: '.75rem', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   scrollRegion: { position: 'relative', flex: 1, minHeight: 0, minWidth: 0 },
-  empty: { display: 'flex', height: '100%', flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 'calc(var(--composer-height) + 70px)', textAlign: 'center' },
-  emptyTitle: { fontSize: '1.6875rem', lineHeight: 1.3, letterSpacing: '-.7px', fontWeight: 600, margin: 0, '@media (max-width: 375px)': { fontSize: '1.5rem' } },
+  empty: { display: 'flex', height: '100%', flex: 1, alignItems: 'center', justifyContent: 'center', padding: '0 20px calc(var(--composer-height) + 48px)', textAlign: 'center' },
+  emptyInner: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20, width: '100%', maxWidth: 560, minWidth: 0 },
+  recentPrompts: { display: 'flex', flexDirection: 'column', gap: 6, width: '100%' },
+  recentPrompt: { display: 'block', width: '100%', padding: '10px 14px', borderWidth: 0, borderRadius: radius.lg, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, boxShadow: `inset 0 0 0 1px ${tokens.border}`, color: tokens.muted, fontSize: '.875rem', lineHeight: 1.45, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  emptyTitle: { fontFamily: 'var(--font-body)', fontSize: '1.75rem', lineHeight: 1.3, letterSpacing: '-.4px', fontWeight: 400, margin: 0, '@media (max-width: 375px)': { fontSize: '1.5rem' } },
   conversationLoading: { display: 'flex', height: '100%', alignItems: 'flex-end', padding: '20px max(20px, env(safe-area-inset-right)) calc(var(--composer-height) + 28px) max(20px, env(safe-area-inset-left))', minWidth: 0 },
   messageSkeleton: { display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 736, margin: '0 auto' },
-  skeletonLine: { height: 12, borderRadius: 6, backgroundColor: tokens.bubble },
-  jump: { position: 'absolute', left: '50%', marginLeft: -20, bottom: 'calc(var(--composer-height) + var(--workspace-height, 0px) + 10px)', width: 40, height: 40, borderRadius: '50%', borderWidth: 1, borderStyle: 'solid', borderColor: tokens.border, backgroundColor: tokens.canvas, color: tokens.text, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgb(0 0 0 / .06)' },
-  notice: { display: 'flex', position: 'absolute', top: 'var(--header-height)', right: 16, left: 16, zIndex: 3, alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: 0, padding: '10px 14px', borderRadius: 14, backgroundColor: tokens.surface, fontSize: '0.8125rem', lineHeight: 1.5, flexShrink: 0 },
+  skeletonLine: { height: 12, borderRadius: radius.sm, backgroundColor: tokens.fill },
+  skeletonBubble: { alignSelf: 'flex-end', width: '46%', height: 44, borderRadius: radius.lg, backgroundColor: tokens.fill, marginBottom: 8 },
+  skeletonBubbleShort: { width: '30%', marginTop: 12 },
+  jump: { position: 'absolute', left: '50%', marginLeft: -18, bottom: 'calc(var(--composer-height) + var(--workspace-height, 0px) + 10px)', width: 36, height: 36, borderRadius: '50%', borderWidth: 0, backgroundColor: tokens.input, color: tokens.text, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: elevation.input },
+  jumpCount: { position: 'absolute', top: -6, right: -8, minWidth: 18, height: 18, padding: '0 5px', borderRadius: radius.pill, backgroundColor: tokens.primary, color: tokens.primaryForeground, fontSize: '.6875rem', fontWeight: 600, lineHeight: '18px', textAlign: 'center' },
+  notice: { display: 'flex', position: 'absolute', top: 'var(--header-height)', right: 16, left: 16, zIndex: 3, alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: 0, padding: '10px 14px', borderRadius: radius.lg, backgroundColor: tokens.surface, boxShadow: `inset 0 0 0 1px ${tokens.border}`, fontSize: '0.8125rem', lineHeight: 1.5, flexShrink: 0 },
   noticeAction: { backgroundColor: 'transparent', color: tokens.text, borderWidth: 0, minHeight: 32, fontSize: '0.8125rem', textDecoration: 'underline' },
   connectionNotice: { position: 'absolute', top: 'var(--header-height)', left: 0, right: 0, zIndex: 3, backgroundColor: tokens.canvas, fontSize: '0.75rem', lineHeight: 1.5, textAlign: 'center', color: tokens.muted, padding: '0 16px 8px', flexShrink: 0 },
+  incognito: { position: 'absolute', top: 'calc(var(--header-height) + 10px)', left: '50%', transform: 'translateX(-50%)', zIndex: 3, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: radius.pill, backgroundColor: tokens.fill, color: tokens.muted, fontSize: '.75rem' },
   connectionIndicator: { position: 'absolute', top: 'calc(var(--header-height) + 4px)', left: '50%', marginLeft: -7, width: 14, height: 14, zIndex: 3, pointerEvents: 'none' },
   connectionSpinner: { display: 'block', width: '100%', height: '100%', borderRadius: '50%', borderWidth: 2, borderStyle: 'solid', borderColor: tokens.muted, borderTopColor: 'transparent' },
   drawer: { display: 'block', position: 'fixed', inset: 0, padding: 0, margin: 0, borderWidth: 0, backgroundColor: 'transparent', width: '100%', height: '100dvh', maxWidth: '100%', maxHeight: '100%', overflow: 'hidden' },
   drawerBackdrop: { position: 'absolute', inset: 0, width: '100%', height: '100%', padding: 0, borderWidth: 0, backgroundColor: 'rgb(0 0 0 / .28)' },
-  drawerContent: { position: 'relative', zIndex: 1, width: 'min(320px, 87vw)', height: '100%', boxShadow: '8px 0 32px rgb(0 0 0 / .08)' },
+  drawerContent: { position: 'relative', zIndex: 1, width: 'min(320px, 87vw)', height: '100%', boxShadow: elevation.popover },
   deleteTitle: { fontSize: '1rem', fontWeight: 550, lineHeight: 1.5, overflowWrap: 'anywhere' },
   toasts: { position: 'fixed', top: 'calc(env(safe-area-inset-top) + 72px)', right: 16, left: 16, bottom: 'auto', margin: 0, width: 'auto', height: 'auto', borderWidth: 0, padding: 0, overflow: 'visible', backgroundColor: 'transparent', display: 'grid', justifyItems: 'center', zIndex: 10, pointerEvents: 'none' },
-  toast: { gridArea: '1 / 1', transformOrigin: 'top center', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px 10px 16px', minHeight: 48, width: '100%', maxWidth: 440, boxSizing: 'border-box', backgroundColor: tokens.text, color: tokens.canvas, borderRadius: 18, boxShadow: '0 4px 20px rgb(0 0 0 / .14)', pointerEvents: 'none' },
+  toast: { gridArea: '1 / 1', transformOrigin: 'top center', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px 10px 16px', minHeight: 48, width: '100%', maxWidth: 440, boxSizing: 'border-box', backgroundColor: tokens.text, color: tokens.canvas, borderRadius: radius.lg, boxShadow: elevation.popover, pointerEvents: 'none' },
   toastMessage: { flex: 1, fontSize: '0.8125rem', lineHeight: 1.45, overflowWrap: 'anywhere', minWidth: 0, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3, overflow: 'hidden' },
   toastIcon: { display: 'flex', flexShrink: 0 },
   toastClose: { backgroundColor: 'transparent', color: 'inherit', borderWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, flexShrink: 0, pointerEvents: 'auto' },
