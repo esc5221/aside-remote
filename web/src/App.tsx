@@ -237,6 +237,13 @@ export function App() {
       expandedHeight = Math.max(expandedHeight, viewport.height);
       const root = viewportRef.current;
       if (!root) return;
+      // 핀치 줌(트랙패드·터치) 중에는 브라우저 기본 확대에 맡긴다. 화면을 줌 영역에 맞춰 다시 배치하면 확대가 아니라 앱이 쪼그라든다.
+      if (Math.abs(viewport.scale - 1) > .01) {
+        setKeyboardOpen(false);
+        root.style.removeProperty('height'); root.style.removeProperty('top');
+        root.style.setProperty('--keyboard-tools-display', 'none'); root.style.removeProperty('--composer-bottom-padding');
+        return;
+      }
       const isKeyboardVisible = document.activeElement?.id === 'draft' && matchMedia('(pointer: coarse)').matches && expandedHeight - viewport.height > 150;
       setKeyboardOpen(isKeyboardVisible);
       root.style.height = viewport.height + 'px';

@@ -71,6 +71,7 @@ export function Dialog({ title, description, back, children, onClose, initialFoc
     const viewport = window.visualViewport;
     if (!viewport) return;
     const resize = () => {
+      if (Math.abs(viewport.scale - 1) > .01) { viewportRef.current?.style.removeProperty('--dialog-height'); viewportRef.current?.style.removeProperty('--dialog-top'); return; }
       viewportRef.current?.style.setProperty('--dialog-height', viewport.height + 'px');
       viewportRef.current?.style.setProperty('--dialog-top', viewport.offsetTop + 'px');
     };
