@@ -3,7 +3,7 @@ import asyncio
 import json
 import shutil
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from tests.backend import support
 
@@ -237,6 +237,35 @@ class AnnouncedSessionTests(support.IsolatedBackendTest):
         self.assertEqual(runner.announced_session_id(run), "AbCdEf1234567890")
         self.assertEqual(runner._without_announcement(
             runner._strip_ansi(run.raw_output.decode())).strip(), "The answer")
+
+    async def test_failed_exit_wins_over_announcement_so_browser_recovery_runs(self):
+        import os
+
+        class Exited:
+            pid = 0
+            returncode = 1
+
+            async def wait(self):
+                return 1
+
+        async def spawn(_args):
+            read_end, write_end = os.pipe()
+            os.write(write_end, b"created new session: AbCdEf1234567890\r\n"
+                                b"Chrome extension not connected for the requested browser profile\r\n")
+            os.close(write_end)
+            return Exited(), read_end
+
+        reopen = AsyncMock(return_value=False)
+        with patch("runner._spawn", new=spawn), \
+                patch("runner.list_session_ids", new=AsyncMock(return_value=[])), \
+                patch("runner.sessions.snapshot_dirs", return_value=set()), \
+                patch("runner._reopen_browser_profile", new=reopen), \
+                patch("runner.log.error"):
+            run = await runner.start_run("Hello")
+            await asyncio.sleep(0.1)    # let the stream-log reader finish
+
+        self.assertIsNone(run.session_id)
+        reopen.assert_awaited_once()
 
     def test_answer_text_that_mentions_the_phrase_is_not_an_announcement(self):
         run = SimpleNamespace(raw_output=bytearray(

@@ -614,10 +614,12 @@ async def _start_run(prompt: str, *, model: str | None = None, effort: str | Non
     sid = None
     while time.time() < deadline:
         await asyncio.sleep(0.2)
+        # A failed exit wins over an announcement, so a start that dies at once (browser
+        # not connected) still reaches the reopen-and-retry path in start_run.
+        if not run.running and run.exit_code:
+            break
         sid = announced_session_id(run)
         if sid:
-            break
-        if not run.running and run.exit_code:
             break
         for cand in await list_session_ids():      # 최신순
             if cand not in before_ids:
