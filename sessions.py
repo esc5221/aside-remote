@@ -363,7 +363,15 @@ async def live_sessions() -> list[dict]:
         return []
     items = []
     for line in text.splitlines():
-        match = re.fullmatch(r"([A-Za-z0-9]{12,32})  (\S+)  (ephemeral|persistent)  (.*?)  (\S+)", line)
+        # CLI 2.26+ prints a tab-separated table with an "ID\tSTATUS\t..." header;
+        # older CLIs printed two-space-separated rows without a header.
+        if "\t" in line:
+            cols = line.split("\t")
+            if cols[0] == "ID":
+                continue
+            match = re.fullmatch(r"([A-Za-z0-9]{12,32})\t(\S+)\t(ephemeral|persistent)\t(.*)\t(\S+)", line)
+        else:
+            match = re.fullmatch(r"([A-Za-z0-9]{12,32})  (\S+)  (ephemeral|persistent)  (.*?)  (\S+)", line)
         if not match:
             raise RuntimeError("Unrecognized Aside session list output")
         sid, status, kind, title, updated = match.groups()
