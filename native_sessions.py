@@ -326,7 +326,7 @@ async def _message_command(session_id: str, command: str, payload: dict):
     message_id = payload.get("messageId")
     row = next((item for item in rows if item.get("id") == message_id), None) if isinstance(message_id, str) else None
     if row is None and isinstance(payload.get("seq"), int):
-        messages, _ = await asyncio.to_thread(sessions.read_messages, session_id)
+        messages = await sessions.read_messages_since(session_id, payload["seq"])
         message = next((item for item in messages if item.get("seq") == payload["seq"]), None)
         if message:
             role = "user" if message.get("role") == "user" else "assistant"
@@ -355,7 +355,7 @@ async def _message_command(session_id: str, command: str, payload: dict):
 async def _set_incognito(session: dict, payload: dict):
     if set(payload) != {"command", "incognito"} or not isinstance(payload.get("incognito"), bool):
         raise HTTPException(400, "Invalid incognito setting.")
-    messages, _ = await asyncio.to_thread(sessions.read_messages, session["id"])
+    messages, _ = await sessions.read_messages(session["id"])
     if any(message.get("role") in ("user", "assistant") for message in messages):
         raise HTTPException(409, "Incognito mode can only change before the first message.")
     return await _call("sessions.update", {

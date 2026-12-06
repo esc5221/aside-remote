@@ -3,8 +3,8 @@
   Android ──HTTPS/WSS──> Cloudflare Access ──> cloudflared ──> 여기(127.0.0.1:8799)
                                                                  ├ aside mcp  (브라우저/탭)
                                                                  ├ aside exec (에이전트 실행)
-                                                                 ├ messages.jsonl tail (스트리밍)
-                                                                 └ daemon :21420 (세션 목록)
+                                                                 ├ --log-dump  (답변 델타)
+                                                                 └ daemon :21420 (세션 목록·대화 원본)
 
 설계 제약 (CF 때문에 반드시 지켜야 하는 것):
   · 모든 실행 API 는 즉시 반환한다. CF 엣지 HTTP 타임아웃이 100초라 블로킹하면 504.
@@ -546,7 +546,11 @@ async def api_delete_session(session_id: str):
 
 @app.get("/api/sessions/{session_id}/messages", dependencies=[Auth])
 async def api_messages(session_id: str, tail: int = Query(400, ge=1, le=5000)):
-    msgs, offset = sessions.read_messages(session_id, tail=tail)
+    try:
+        msgs, offset = await sessions.read_messages(session_id, tail=tail)
+    except sessions.TranscriptUnavailable:
+        log.warning("transcript unavailable session=%s", session_id, exc_info=True)
+        raise HTTPException(503, "Could not load this conversation from Aside. Try again shortly.")
     return {
         "sessionId": session_id,
         "messages": msgs,
@@ -1089,7 +1093,7 @@ class Hub:
             snapshot = run.stream_snapshot
             text = sessions.rewrite_local_paths(snapshot["text"]) if snapshot and snapshot.get("done") is True else ""
             if not text:
-                messages, _offset = await asyncio.to_thread(sessions.read_messages, session_id)
+                messages = await sessions.read_messages_since(session_id, run.canonical_start_seq)
                 text = next(("\n".join(block["text"] for block in message["blocks"] if block["type"] == "text")
                              for message in reversed(messages)
                              if message["role"] == "assistant" and message["seq"] >= run.canonical_start_seq
@@ -1167,7 +1171,7 @@ async def _start_followup(session_id: str, item: dict, *, allow_paused: bool = F
     if not prompt:
         return False
     next_seq, expected_text = await _ensure_acceptance_marker(session_id, item, prompt)
-    if _has_user_message(session_id, next_seq, expected_text):
+    if await _has_user_message(session_id, next_seq, expected_text):
         return True
     async with followup_queue.launch(session_id, allow_paused=allow_paused):
         await asyncio.to_thread(daemondb.ensure_alive, session_id)
@@ -1191,8 +1195,7 @@ async def _ensure_acceptance_marker(session_id: str, item: dict,
     next_seq = item.get("acceptanceSeq")
     if isinstance(next_seq, int):
         return next_seq, expected_text
-    messages, _offset = sessions.read_messages(session_id)
-    next_seq = messages[-1]["seq"] + 1 if messages else 0
+    next_seq, _offset = await sessions.position(session_id)
     item_id = item.get("id")
     if isinstance(item_id, str):
         await followup_queue.set_acceptance(session_id, item_id, next_seq, expected_text)
@@ -1201,8 +1204,8 @@ async def _ensure_acceptance_marker(session_id: str, item: dict,
     return next_seq, expected_text
 
 
-def _has_user_message(session_id: str, next_seq: int, expected_text: str) -> bool:
-    messages, _offset = sessions.read_messages(session_id)
+async def _has_user_message(session_id: str, next_seq: int, expected_text: str) -> bool:
+    messages = await sessions.read_messages_since(session_id, next_seq)
     return any(
         message.get("role") == "user" and message.get("seq", -1) >= next_seq
         and "".join(block.get("text", "") for block in message.get("blocks", [])
@@ -1215,18 +1218,18 @@ async def _wait_for_user_message(session_id: str, next_seq: int, expected_text: 
                                  run: "runner.Run") -> bool:
     while True:
         try:
-            if _has_user_message(session_id, next_seq, expected_text):
+            if await _has_user_message(session_id, next_seq, expected_text):
                 return True
-        except OSError:
+        except (OSError, sessions.TranscriptUnavailable):
             pass
         if not run.running:
             break
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.25)
     await asyncio.sleep(config.JSONL_POLL_SEC * 3)
     try:
-        if _has_user_message(session_id, next_seq, expected_text):
+        if await _has_user_message(session_id, next_seq, expected_text):
             return True
-    except OSError:
+    except (OSError, sessions.TranscriptUnavailable):
         pass
     return False
 
@@ -1497,8 +1500,8 @@ async def _handle_ws(ws: WebSocket, msg: dict) -> None:
         # 데몬이 퍼지한 세션이면(재시작으로 잊음) 레지스트리 행을 재삽입해 되살린다.
         try:
             await asyncio.to_thread(daemondb.ensure_alive, sid)
-            _msgs, offset = sessions.read_messages(sid)
-            await hub.subscribe(ws, sid, len(_msgs), offset)
+            next_seq, offset = await sessions.position(sid)
+            await hub.subscribe(ws, sid, next_seq, offset)
             run = await runner.continue_run(sid, prompt)
         except Exception as exc:
             log.exception("websocket conversation continue failed session=%s", sid)

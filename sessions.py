@@ -1,9 +1,18 @@
-"""Session reads: authenticated Aside CLI status and messages.jsonl tracking.
+"""Session reads: live status, transcripts, and the conversation list.
 
-두 소스를 쓴다:
-  1) aside session list — the CLI handles daemon authentication for live status.
-  2) ~/.aside/u/0/sessions/<날짜>_<id>/messages.jsonl — 실시간으로 쌓이는 대화 원본.
-     `aside exec` 는 중간 과정을 stdout 에 안 뱉는다. 스트리밍의 유일한 소스가 이 파일이다.
+Transcript sources:
+  1) Aside 2.0+ keeps transcripts in the daemon (bayside storage). We read them through
+     the same tRPC procedures Aside's own Remote Control uses: `sessions.turns.list`
+     and `sessions.turns.messages`. Messages keep the shape messages.jsonl lines had.
+  2) Aside 1.x wrote ~/.aside/u/0/sessions/<date>_<id>/messages.jsonl. Aside 2.0 moves
+     those into the daemon on first launch and deletes the file, so a file that still
+     exists belongs to a transcript the daemon has not taken over; we read it as before.
+
+Message positions: daemon messages get `seq = turn ordinal * SEQ_STRIDE + index in turn`.
+Ordinals only grow within a session, so seq stays monotonic and stable without ever
+loading the whole transcript (one large session measured 6.5 MB with inline images).
+jsonl messages keep their line index as seq. Clients treat seq and offset as opaque
+positions and hand them back on subscribe.
 """
 from __future__ import annotations
 
@@ -270,14 +279,169 @@ def normalize(line_obj: dict, seq: int) -> dict | None:
     return msg
 
 
-def read_messages(session_id: str, *, tail: int | None = None) -> tuple[list[dict], int]:
-    """(정규화된 메시지 목록, 파일 바이트 오프셋) 반환."""
+# --------------------------------------------------------------------- 대화 원본
+SEQ_STRIDE = 1_000_000
+_TURN_PAGE = 100            # sessions.turns.list maximum
+_TURN_MESSAGE_PAGE = 500    # sessions.turns.messages maximum
+_TAIL_TURNS = 3             # newest turns checked on each poll
+
+
+class TranscriptUnavailable(Exception):
+    """The daemon could not serve this conversation's transcript right now."""
+
+
+def _jsonl_file(session_id: str) -> Path | None:
     d = session_dir(session_id)
     if not d:
-        return [], 0
+        return None
     f = d / "messages.jsonl"
-    if not f.exists():
-        return [], 0
+    if f.is_symlink() or not f.is_file():
+        return None
+    return f
+
+
+def _is_missing(error: Exception) -> bool:
+    return isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404
+
+
+async def _turn_page(session_id: str, *, limit: int, cursor: int | None = None) -> dict:
+    """One page of turn overviews: chronological within the page, newest page first."""
+    value = {"accountId": ACCOUNT_ID, "sessionId": session_id, "limit": limit}
+    if cursor is not None:
+        value["cursor"] = cursor
+    page = await daemon.call("sessions.turns.list", value)
+    if not isinstance(page, dict) or not isinstance(page.get("turns"), list):
+        raise TranscriptUnavailable("invalid turn list")
+    return page
+
+
+async def _turn_messages(session_id: str, turn_id: str, revision: int,
+                         cursor: int = 0) -> list[dict]:
+    """Raw messages of one turn from `cursor` (an index within the turn) to its end."""
+    out: list[dict] = []
+    while True:
+        page = await daemon.call("sessions.turns.messages", {
+            "accountId": ACCOUNT_ID, "sessionId": session_id, "turnId": turn_id,
+            "revision": revision, "cursor": cursor, "limit": _TURN_MESSAGE_PAGE,
+        })
+        messages = page.get("messages") if isinstance(page, dict) else None
+        if not isinstance(messages, list):
+            raise TranscriptUnavailable("invalid turn messages")
+        out.extend(item for item in messages if isinstance(item, dict))
+        next_cursor = page.get("nextCursor")
+        if not isinstance(next_cursor, int) or next_cursor <= cursor or not messages:
+            return out
+        cursor = next_cursor
+
+
+def _turn_base(turn: dict) -> int | None:
+    ordinal = turn.get("ordinal")
+    if type(ordinal) is not int or ordinal < 0 or not isinstance(turn.get("id"), str):
+        return None
+    return ordinal * SEQ_STRIDE
+
+
+def _normalized(raws: list[dict], base: int, start: int = 0,
+                from_seq: int = 0) -> list[dict]:
+    out = []
+    for index, raw in enumerate(raws, start=start):
+        seq = base + index
+        if seq < from_seq:
+            continue
+        message = normalize(raw, seq)
+        if message:
+            out.append(message)
+    return out
+
+
+async def _daemon_messages(session_id: str, *, tail: int | None = None,
+                           from_seq: int = 0) -> list[dict]:
+    """Newest turns first until `tail` messages or `from_seq` are covered, then in order."""
+    chunks: list[list[dict]] = []
+    count = 0
+    cursor = None
+    try:
+        while True:
+            page = await _turn_page(session_id, limit=_TURN_PAGE, cursor=cursor)
+            revision = page.get("transcriptRevision")
+            if type(revision) is not int:
+                raise TranscriptUnavailable("invalid transcript revision")
+            for turn in reversed(page["turns"]):
+                base = _turn_base(turn)
+                if base is None:
+                    continue
+                if base + SEQ_STRIDE <= from_seq:
+                    return [message for chunk in reversed(chunks) for message in chunk]
+                start = max(0, from_seq - base)
+                raws = await _turn_messages(session_id, turn["id"], revision, start)
+                chunk = _normalized(raws, base, start, from_seq)
+                chunks.append(chunk)
+                count += len(chunk)
+                if tail and count >= tail:
+                    return [message for chunk in reversed(chunks) for message in chunk]
+            cursor = page.get("nextCursor")
+            if type(cursor) is not int:
+                return [message for chunk in reversed(chunks) for message in chunk]
+    except httpx.HTTPStatusError as error:
+        if _is_missing(error):
+            return []
+        raise TranscriptUnavailable(str(error)) from error
+    except (httpx.HTTPError, ConnectionError, TimeoutError) as error:
+        raise TranscriptUnavailable(str(error)) from error
+
+
+async def read_messages(session_id: str, *, tail: int | None = None) -> tuple[list[dict], int]:
+    """(normalized messages, position) — the position goes back to tail_messages as offset."""
+    f = _jsonl_file(session_id)
+    if f is not None:
+        return await asyncio.to_thread(_read_jsonl_messages, f, tail)
+    messages = await _daemon_messages(session_id, tail=tail)
+    if tail:
+        messages = messages[-tail:]
+    return messages, (messages[-1]["seq"] + 1) if messages else 0
+
+
+async def read_messages_since(session_id: str, from_seq: int) -> list[dict]:
+    """Messages at or after `from_seq` — reads only the turns that can hold them."""
+    f = _jsonl_file(session_id)
+    if f is not None:
+        messages, _offset = await asyncio.to_thread(_read_jsonl_messages, f, None)
+        return [message for message in messages if message["seq"] >= from_seq]
+    return await _daemon_messages(session_id, from_seq=from_seq)
+
+
+async def position(session_id: str) -> tuple[int, int]:
+    """(next seq, offset) for a subscription that should start after the current transcript.
+
+    A new message can still join the newest turn (steering), so the next seq is the end of
+    that turn, not the start of the next one.
+    """
+    f = _jsonl_file(session_id)
+    if f is not None:
+        messages, offset = await asyncio.to_thread(_read_jsonl_messages, f, None)
+        return (messages[-1]["seq"] + 1) if messages else 0, offset
+    try:
+        page = await _turn_page(session_id, limit=1)
+    except httpx.HTTPStatusError as error:
+        if _is_missing(error):
+            return 0, 0
+        raise TranscriptUnavailable(str(error)) from error
+    except (httpx.HTTPError, ConnectionError, TimeoutError) as error:
+        raise TranscriptUnavailable(str(error)) from error
+    turns = page["turns"]
+    revision = page.get("transcriptRevision")
+    if not turns or type(revision) is not int:
+        return 0, 0
+    turn = turns[-1]
+    base = _turn_base(turn)
+    if base is None:
+        return 0, 0
+    raws = await _turn_messages(session_id, turn["id"], revision)
+    next_seq = base + len(raws)
+    return next_seq, next_seq
+
+
+def _read_jsonl_messages(f: Path, tail: int | None) -> tuple[list[dict], int]:
     data = f.read_bytes()
     msgs: list[dict] = []
     seq = 0
@@ -299,7 +463,7 @@ def read_messages(session_id: str, *, tail: int | None = None) -> tuple[list[dic
 
 async def tail_messages(session_id: str, start_offset: int = 0,
                         start_seq: int = 0) -> AsyncIterator[dict]:
-    """messages.jsonl 에 새로 붙는 줄을 정규화해서 흘려보낸다."""
+    """Yield messages at or after `start_seq` as they are committed, then keep following."""
     d = session_dir(session_id)
     deadline = time.time() + 30
     while d is None and time.time() < deadline:
@@ -307,7 +471,80 @@ async def tail_messages(session_id: str, start_offset: int = 0,
         d = session_dir(session_id)
     if d is None:
         return
-    f = d / "messages.jsonl"
+    if _jsonl_file(session_id) is not None:
+        source = _tail_jsonl(d / "messages.jsonl", start_offset, start_seq)
+    else:
+        source = _tail_daemon(session_id, start_seq)
+    async for message in source:
+        yield message
+
+
+async def _tail_daemon(session_id: str, start_seq: int) -> AsyncIterator[dict]:
+    """Follow the newest turns. A poll costs one small `turns.list`; a turn's messages are
+    fetched only when its overview changes, from the last index already read.
+
+    Every changed turn among the newest few is read to its end before newer ones, so a
+    turn that finishes between polls still delivers its final answer. A message read again
+    (the last one of a turn can change in place) is re-sent only if it changed; clients
+    replace a message that arrives with a seq they already have.
+    """
+    read: dict[str, tuple[tuple, int]] = {}   # turn id -> (overview signature, raw count)
+    sent: dict[int, str] = {}                 # seq -> digest of the message sent
+    revision: int | None = None
+    misses = 0
+    while True:
+        try:
+            page = await _turn_page(session_id, limit=_TAIL_TURNS)
+            current = page.get("transcriptRevision")
+            if type(current) is not int:
+                raise TranscriptUnavailable("invalid transcript revision")
+            if revision is not None and current != revision:
+                read.clear()      # edited or cleared: re-read the newest turns
+            revision = current
+            misses = 0
+            for turn in page["turns"]:
+                base = _turn_base(turn)
+                if base is None or base + SEQ_STRIDE <= start_seq:
+                    continue
+                signature = tuple(turn.get(key) for key in
+                                  ("bodyVersion", "to", "status", "finishedAt"))
+                known = read.get(turn["id"])
+                if known and known[0] == signature:
+                    continue
+                start = max(0, start_seq - base)
+                if known:
+                    start = max(start, known[1] - 1)
+                raws = await _turn_messages(session_id, turn["id"], revision, start)
+                for message in _normalized(raws, base, start, start_seq):
+                    digest = hashlib.sha256(
+                        json.dumps(message, sort_keys=True, ensure_ascii=False).encode()
+                    ).hexdigest()
+                    if sent.get(message["seq"]) != digest:
+                        sent[message["seq"]] = digest
+                        yield message
+                read[turn["id"]] = (signature, start + len(raws))
+            if len(sent) > 4000:
+                for seq in sorted(sent)[:-2000]:
+                    sent.pop(seq, None)
+            if len(read) > 64:
+                for turn_id in list(read)[:-16]:
+                    read.pop(turn_id, None)
+        except httpx.HTTPStatusError as error:
+            if not _is_missing(error):
+                log.warning("transcript poll failed session=%s status=%s",
+                            session_id, error.response.status_code)
+            else:
+                misses += 1
+                if misses * config.JSONL_POLL_SEC > 30:
+                    return            # the conversation is gone
+        except (TranscriptUnavailable, httpx.HTTPError, ConnectionError, TimeoutError) as error:
+            log.warning("transcript poll failed session=%s: %s", session_id, error)
+            await asyncio.sleep(2)
+        await asyncio.sleep(config.JSONL_POLL_SEC)
+
+
+async def _tail_jsonl(f: Path, start_offset: int, start_seq: int) -> AsyncIterator[dict]:
+    """Aside 1.x: normalize lines appended to messages.jsonl."""
     offset, seq, buf = start_offset, start_seq, b""
     while True:
         try:
@@ -697,6 +934,21 @@ def _epoch_ns(iso: str | None) -> int:
         return 0
 
 
+def _time_ns(value: object) -> int:
+    """Daemon timestamps arrive as ISO strings or epoch milliseconds."""
+    if isinstance(value, str):
+        return _epoch_ns(value)
+    if type(value) in (int, float) and math.isfinite(value) and value > 0:
+        return int(value * 1_000_000)
+    return 0
+
+
+def _activity_ns(item: dict) -> int:
+    run = item.get("latestRun") if isinstance(item.get("latestRun"), dict) else {}
+    return (max(_time_ns(run.get("finishedAt")), _time_ns(run.get("startedAt")))
+            or _time_ns(item.get("updatedAt")) or _time_ns(item.get("createdAt")))
+
+
 async def list_sessions(client: httpx.AsyncClient, *, limit: int = 30,
                         cursor: str | None = None, q: str | None = None) -> dict:
     """키셋 페이지네이션. offset 이 아니라 (mtime, id) 로 잘라서,
@@ -726,10 +978,12 @@ async def list_sessions(client: httpx.AsyncClient, *, limit: int = 30,
     def sort_key(row):
         return (0 if row[1] in pins else 1, -row[0], row[1])
 
-    # 방금 시작해 messages.jsonl 이 아직 없는 세션은 디스크에 안 보인다 → recents 로 메운다.
+    # Sessions without messages.jsonl — every Aside 2.0 transcript — come from the daemon.
+    # Order them by their latest run, not `updatedAt`: reading or renaming a conversation
+    # bumps `updatedAt`, and DESIGN.md keeps those from promoting it.
     known = {r[1] for r in rows}
-    ghosts = [(_epoch_ns(s.get("updatedAt")), sid, 0, None)
-              for sid, s in live.items() if sid not in known and not s.get("ephemeral")]
+    ghosts = [(_activity_ns(s), sid, 0, None)
+              for sid, s in live.items() if sid not in known]
     if ghosts:
         rows = sorted(rows + ghosts, key=lambda r: (-r[0], r[1]))
     rows = sorted(rows, key=sort_key)
@@ -777,7 +1031,8 @@ async def list_sessions(client: httpx.AsyncClient, *, limit: int = 30,
             "projectId": s.get("projectId"),
             "updatedAt": _iso(mtime),
             "mtime": mtime / 1e9,
-            "preview": (_final_text(run)[:280] if run else "") or preview,
+            "preview": (_final_text(run)[:280] if run else "") or preview
+                       or _clean(s.get("previewText") or "")[:280],
             "lastPrompt": _first_user_text(run)[:280] if run else title,
             "cost": (usage.get("cost") or {}).get("total"),
             "tokens": usage.get("totalTokens"),

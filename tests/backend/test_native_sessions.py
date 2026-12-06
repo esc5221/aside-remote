@@ -2,7 +2,7 @@
 from tests.backend import support
 
 import copy
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from daemon import ACCOUNT_ID
 
@@ -220,7 +220,7 @@ class NativeSessionContractTests(support.IsolatedBackendTest):
             "sessions.editUserMessage": {"edited": True},
             "sessions.branch": {"id": "BRANCHSESSION001"},
         })
-        with patch("native_sessions.sessions.read_messages", return_value=(messages, 222)):
+        with patch("native_sessions.sessions.read_messages_since", new=AsyncMock(return_value=messages)):
             async with support.api_client() as client:
                 edited = await client.post(
                     f"/api/native/sessions/{SESSION_ID}/command",
@@ -356,7 +356,7 @@ class NativeSessionContractTests(support.IsolatedBackendTest):
 
     async def test_incognito_requires_empty_conversation(self):
         calls = self.stub({"sessions.get": self.session, "sessions.update": {"incognito": True}})
-        with patch("native_sessions.sessions.read_messages", return_value=([], 0)):
+        with patch("native_sessions.sessions.read_messages", new=AsyncMock(return_value=([], 0))):
             async with support.api_client() as client:
                 response = await client.post(
                     f"/api/native/sessions/{SESSION_ID}/command",
@@ -372,7 +372,7 @@ class NativeSessionContractTests(support.IsolatedBackendTest):
         calls = self.stub({"sessions.get": self.session})
         with patch(
             "native_sessions.sessions.read_messages",
-            return_value=([{"role": "user", "seq": 0, "ts": 1}], 1),
+            new=AsyncMock(return_value=([{"role": "user", "seq": 0, "ts": 1}], 1)),
         ):
             async with support.api_client() as client:
                 rejected = await client.post(

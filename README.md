@@ -1332,14 +1332,18 @@ above the keyboard. Browser browsing and media previews use sheets. Action butto
 share secondary, primary, and destructive variants of Base UI Button.
 
 The bridge uses Aside's installed CLI, a persistent MCP browser REPL, PTY-backed
-agent runs, the local daemon, and session files. Intermediate messages stream
-from `messages.jsonl` rather than waiting for a final CLI answer. Conversations
-are stored under the configured Aside user directory; uploads go there so the
-agent can read them within Aside's permitted roots.
+agent runs, the local daemon, and session files. Intermediate messages stream as
+each one is committed rather than waiting for a final CLI answer: Aside 2.0 serves
+transcripts from the daemon (`sessions.turns.list` and `sessions.turns.messages`,
+the procedures Aside's own Remote Control uses), and the bridge polls only the
+newest turns. Transcripts that still have a `messages.jsonl` file (Aside 1.x) are
+read from that file. Conversations are stored under the configured Aside user
+directory; uploads go there so the agent can read them within Aside's permitted
+roots.
 
 Conversation visibility and titles come from `sessions.listPreviewItems`, the
-same daemon query used by Aside's chat list. Disk messages supply activity times
-and previews for those visible conversations. The sidebar starts with pinned
+same daemon query used by Aside's chat list. Activity times and previews come
+from each conversation's latest run (or from `messages.jsonl` on Aside 1.x). The sidebar starts with pinned
 chats and the number of recent unpinned chats configured in Aside (three by
 default); **Show all** expands the virtualized list. Search queries native
 conversation history, including message content. Archived conversations stay

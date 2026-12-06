@@ -3,11 +3,14 @@
 실측 사실:
   - 파이프로 실행하면 stdout 0바이트. TTY 가 있어야 동작한다 → pty 필수.
   - PTY 를 주면 최종 답변만 깔끔하게 나온다. 중간 과정(thinking/tool)은 안 나온다.
-  - 중간 과정은 messages.jsonl 에 실시간으로 쌓인다 → 스트리밍은 sessions.tail_messages 담당.
+  - Committed messages appear in the daemon transcript as each one ends; streaming them is
+    sessions.tail_messages' job.
   - Final-answer text deltas come from the CLI's hidden --log-dump raw-event stream.
-  - exec 는 자기 session id 를 출력하지 않는다. 새로 생긴 세션 디렉토리로 역추적해야 한다.
-    그래서 신규 실행은 뮤텍스로 직렬화한다. (데스크탑에서 동시에 Aside 를 쓰면 오탐 가능 —
-    이 설계의 유일한 취약점이라 로그를 남긴다.)
+  - CLI 2.26+ prints `created new session: <id>` on the PTY as soon as exec starts
+    (measured 2026-12-06). That line names the session exactly. Older CLIs print nothing, so
+    the id is then inferred from `aside session list` and directory diffs; new runs are
+    serialized by a mutex for that path, which can still mistake a session started on the
+    desktop at the same moment.
 
 CLI 인터페이스(2026-09-09 실측, `aside --help`):
   - 새 실행:  aside exec [--account/--host/-m/-p/-s/--effort/--permission] <prompt>
@@ -62,6 +65,7 @@ class Run:
     finished_at: float | None = None
     exit_code: int | None = None
     output: str = ""
+    raw_output: bytearray = field(default_factory=bytearray)
     error: str | None = None
     is_aborted: bool = False
     canonical_start_seq: int = 0
@@ -113,8 +117,10 @@ async def _drain(run: Run) -> None:
         if not data:
             break
         chunks.append(data)
+        if len(run.raw_output) < _ANNOUNCE_SCAN_BYTES:
+            run.raw_output.extend(data[:_ANNOUNCE_SCAN_BYTES - len(run.raw_output)])
     raw = b"".join(chunks).decode("utf-8", "replace")
-    run.output = _strip_ansi(raw).strip()
+    run.output = _without_announcement(_strip_ansi(raw)).strip()
     try:
         os.close(fd)
     except OSError:
@@ -259,6 +265,21 @@ def _strip_ansi(s: str) -> str:
     return s.replace("\r\n", "\n").replace("\r", "\n")
 
 
+_ANNOUNCE_SCAN_BYTES = 64 * 1024
+_ANNOUNCEMENT = re.compile(r"^created new session: ([A-Za-z0-9]{12,32})[ \t]*$", re.MULTILINE)
+
+
+def announced_session_id(run: Run) -> str | None:
+    """The id CLI 2.26+ prints when exec creates a session; None until it appears."""
+    match = _ANNOUNCEMENT.search(_strip_ansi(run.raw_output.decode("utf-8", "replace")))
+    return match.group(1) if match else None
+
+
+def _without_announcement(text: str) -> str:
+    """Keep the answer and diagnostics only: notifications and error matching read this."""
+    return "\n".join(line for line in text.split("\n") if not _ANNOUNCEMENT.fullmatch(line.strip()))
+
+
 async def _spawn(args: list[str]) -> tuple[asyncio.subprocess.Process, int]:
     master, slave = _open_pty()
     env = dict(os.environ)
@@ -326,12 +347,21 @@ async def list_session_ids() -> list[str]:
 
 
 def _newest_real_dir(names: set[str]) -> str | None:
-    """디렉토리 fallback. messages.jsonl 이 있는 것만 진짜 세션으로 친다.
+    """디렉토리 fallback. 대화 원본이 있는 것만 진짜 세션으로 친다.
 
     데몬이 5~6초마다 빈 세션 디렉토리를 만들어 두는 게 관측된다(2026-09-09).
     빈 껍데기를 잡으면 존재하지 않는 세션 id 를 물게 되므로 반드시 걸러야 한다.
+    Aside 1.x keeps messages.jsonl there; Aside 2.0 keeps transcripts in the daemon, so a
+    directory also counts when the daemon has a row for its id.
     """
-    real = [n for n in names if (config.SESSIONS_DIR / n / "messages.jsonl").exists()]
+    import daemondb
+
+    def is_real(name: str) -> bool:
+        if (config.SESSIONS_DIR / name / "messages.jsonl").exists():
+            return True
+        return "_" in name and daemondb.has_row(name.split("_", 1)[1]) is True
+
+    real = [n for n in names if is_real(n)]
     if not real:
         return None
     return max(real, key=lambda n: (config.SESSIONS_DIR / n).stat().st_mtime)
@@ -583,7 +613,10 @@ async def _start_run(prompt: str, *, model: str | None = None, effort: str | Non
     deadline = time.time() + config.RUN_SESSION_DETECT_SEC
     sid = None
     while time.time() < deadline:
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(0.2)
+        sid = announced_session_id(run)
+        if sid:
+            break
         if not run.running and run.exit_code:
             break
         for cand in await list_session_ids():      # 최신순
@@ -666,8 +699,7 @@ async def _resume_run(session_id: str, prompt: str | None) -> Run:
             raise FileExistsError(RUN_ALREADY_RUNNING_MESSAGE)
         try:
             await repair_browser_binding(session_id)
-            messages, _offset = await asyncio.to_thread(sessions.read_messages, session_id)
-            next_seq = messages[-1]["seq"] + 1 if messages else 0
+            next_seq, _offset = await sessions.position(session_id)
             proc, master = await _spawn(args)
         except Exception:
             _remove_stream_log(stream_log_path)
