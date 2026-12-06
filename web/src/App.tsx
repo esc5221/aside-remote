@@ -63,7 +63,6 @@ export function App() {
   const [deleteTarget, setDeleteTarget] = useState<Pick<ChatSession, 'id' | 'title'>>();
   const [zoom, setZoom] = useState<string>();
   const [draft, setDraft] = useState(''); const [revision, setRevision] = useState(0);
-  const [isKeyboardOpen, setKeyboardOpen] = useState(false);
   const [localToasts, setLocalToasts] = useState<Toast[]>([]);
   const listRef = useRef<VirtuosoHandle>(null);
   const [canJump, setCanJump] = useState(false);
@@ -239,13 +238,11 @@ export function App() {
       if (!root) return;
       // 핀치 줌(트랙패드·터치) 중에는 브라우저 기본 확대에 맡긴다. 화면을 줌 영역에 맞춰 다시 배치하면 확대가 아니라 앱이 쪼그라든다.
       if (Math.abs(viewport.scale - 1) > .01) {
-        setKeyboardOpen(false);
         root.style.removeProperty('height'); root.style.removeProperty('top');
         root.style.setProperty('--keyboard-tools-display', 'none'); root.style.removeProperty('--composer-bottom-padding');
         return;
       }
       const isKeyboardVisible = document.activeElement?.id === 'draft' && matchMedia('(pointer: coarse)').matches && expandedHeight - viewport.height > 150;
-      setKeyboardOpen(isKeyboardVisible);
       root.style.height = viewport.height + 'px';
       root.style.top = viewport.offsetTop + 'px';
       root.style.setProperty('--keyboard-tools-display', isKeyboardVisible ? 'flex' : 'none');
@@ -292,7 +289,7 @@ export function App() {
         {chat.sessionId && chat.isReady && !chat.isOpening && !chat.authError && <BrowserLive key={chat.sessionId} sessionId={chat.sessionId} request={chat.request} isVisible={!panel && !isDrawer && !menuSession && !deleteTarget && !zoom} previewTargetId={browserPreviewTarget} onOpen={targetId => openPanel('browser', targetId)} onClose={() => setBrowserPreviewTarget(undefined)} />}
       </div>
       {chat.isReady && !chat.isOpening && !chat.authError && <SessionWorkspace showToolbar={false} requestedPanel={requestedWorkspacePanel} onHeightChange={changeWorkspaceHeight} chat={chat} notify={notify} onOpenSession={openSession} onOutputs={() => openPanel('files')} onStateChange={setWorkspaceState} />}
-      <Composer runOptions={runOptions} chat={chat} onBrowser={() => openPanel('browser')} draft={draft} setDraft={setDraft} revision={revision} notify={notify} textSize={textSize} isKeyboardOpen={isKeyboardOpen} />
+      <Composer runOptions={runOptions} chat={chat} onBrowser={() => openPanel('browser')} draft={draft} setDraft={setDraft} revision={revision} notify={notify} textSize={textSize} />
     </main>
     <AnimatePresence>{isDrawer && <Drawer key="drawer" onClose={() => { setMenuSession(undefined); setDrawer(false); }}><Sidebar chat={chat} isDrawer onClose={() => { setMenuSession(undefined); setDrawer(false); }} onNew={newChat} onNewIncognito={newIncognitoChat} onOpen={openSession} onSettings={() => openPanel('settings')} onBrowser={() => openPanel('browser')} onMenu={setMenuSession} /></Drawer>}</AnimatePresence>
     <AnimatePresence mode="wait">{panel === 'settings' ? <Dialog key="settings" title="Settings" onClose={closePanel}><Settings onClose={closePanel} chat={chat} notifications={notifications} notify={notify} theme={theme} onThemeChange={changeTheme} textSize={textSize} onTextSizeChange={changeTextSize} onWorkspace={() => openPanel('workspace')} /></Dialog> : panel === 'browser' ? <Sheet key={`browser:${browserTarget ?? "all"}`} title="Browser" isWide onClose={closePanel}><BrowserPanel initialTargetId={browserTarget} sessionId={chat.sessionId} request={chat.request} notify={notify} onClose={closePanel} onOpenPreview={targetId => { setBrowserPreviewTarget(targetId); closePanel(); }} onStart={prompt => { closePanel(); if (!chat.sessionId) newChat(); setDraft(prompt); }} /></Sheet> : panel === 'workspace' ? <Suspense key="workspace" fallback={<Dialog title="Workspace & preferences" onClose={closePanel}><DialogDescription>Loading workspace…</DialogDescription></Dialog>}><Workspace chat={chat} notify={notify} onClose={closePanel} onOpenSession={id => { closePanel(); openSession(id); }} onNewProjectChat={projectId => { closePanel(); newChat(); setRunOptions({ projectId }); }} /></Suspense> : panel === 'files' && effectiveFilesSessionId ? <Suspense key={effectiveFilesSessionId} fallback={<Dialog title="Files & outputs" onClose={closePanel}><DialogDescription>Loading files…</DialogDescription></Dialog>}><Artifacts sessionId={effectiveFilesSessionId} request={chat.request} notify={notify} onZoom={setZoom} onClose={closePanel} /></Suspense> : undefined}</AnimatePresence>

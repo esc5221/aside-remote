@@ -20,8 +20,8 @@ const MAX_DRAFT_HEIGHT = 160;
 const ENTER_HINT_KEY = 'asideEnterHintCount';
 const ENTER_HINT_LIMIT = 3;
 
-export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, textSize, isKeyboardOpen, runOptions }: {
-  chat: UseChat; onBrowser: () => void; draft: string; setDraft: (value: string) => void; revision: number; notify: (text: string, kind?: 'error' | 'success') => void; textSize: number; isKeyboardOpen: boolean; runOptions?: RunOptions;
+export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, textSize, runOptions }: {
+  chat: UseChat; onBrowser: () => void; draft: string; setDraft: (value: string) => void; revision: number; notify: (text: string, kind?: 'error' | 'success') => void; textSize: number; runOptions?: RunOptions;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const footerRef = useRef<HTMLElement>(null);
@@ -31,7 +31,6 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
   const folderInput = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | undefined>(undefined);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [hasFocus, setFocus] = useState(false);
   const [followUpBehavior, setFollowUpBehavior] = useState<'queue' | 'steer'>('queue');
   useEffect(() => {
     if (!chat.isReady || chat.authError) return;
@@ -57,7 +56,6 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
     const browser = window as typeof window & { SpeechRecognition?: SpeechRecognitionConstructor; webkitSpeechRecognition?: SpeechRecognitionConstructor };
     return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
   });
-  const isExpanded = isKeyboardOpen || hasFocus && matchMedia('(pointer: fine)').matches;
   const attachmentRef = useRef<Attachment[]>([]);
   const draftRef = useRef(draft);
   // A touch submits before iOS can blur the input; its later click must not send again or activate the replacement Stop button.
@@ -79,7 +77,7 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
   }, [revision]);
   useEffect(() => () => { recognitionRef.current?.stop(); [...attachmentRef.current.flatMap(attachment => attachment.preview ? [attachment.preview] : []), ...pendingPreviewRevokesRef.current].forEach(preview => URL.revokeObjectURL(preview)); }, []);
   function resizeInput() { if (input.current) { input.current.style.height = 'auto'; input.current.style.height = Math.min(input.current.scrollHeight, MAX_DRAFT_HEIGHT) + 'px'; } }
-  useLayoutEffect(resizeInput, [draft, textSize, isExpanded]);
+  useLayoutEffect(resizeInput, [draft, textSize]);
   useLayoutEffect(() => {
     const footer = footerRef.current;
     if (!footer) return;
@@ -94,7 +92,7 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
     let width = area.clientWidth;
     const observer = new ResizeObserver(() => { if (area.clientWidth !== width) { width = area.clientWidth; resizeInput(); } });
     observer.observe(area); return () => observer.disconnect();
-  }, [isExpanded]);
+  }, []);
   const hasUploadPending = attachments.some(attachment => !attachment.upload && !attachment.hasError);
   const hasInput = draft.length > 0 || attachments.length > 0;
   const hasDraftContent = draft.trim().length > 0 || attachments.some(attachment => attachment.upload);
@@ -184,8 +182,8 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
     setAttachments(attachmentRef.current);
   }
 
-  return <footer ref={footerRef} id="composer" {...stylex.props(styles.footer, isExpanded && styles.expandedFooter)} onFocusCapture={() => setFocus(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(false); }}>
-    <form {...stylex.props(styles.composer, isExpanded && styles.expandedComposer)} onSubmit={event => { event.preventDefault(); void submit(); }} onDragEnter={event => { if (![...event.dataTransfer.types].includes('Files')) return; dragDepthRef.current += 1; setDraggingFiles(true); }} onDragLeave={() => { dragDepthRef.current = Math.max(0, dragDepthRef.current - 1); if (!dragDepthRef.current) setDraggingFiles(false); }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); dragDepthRef.current = 0; setDraggingFiles(false); void addFiles([...event.dataTransfer.files]); }}>
+  return <footer ref={footerRef} id="composer" {...stylex.props(styles.footer)}>
+    <form {...stylex.props(styles.composer)} onSubmit={event => { event.preventDefault(); void submit(); }} onDragEnter={event => { if (![...event.dataTransfer.types].includes('Files')) return; dragDepthRef.current += 1; setDraggingFiles(true); }} onDragLeave={() => { dragDepthRef.current = Math.max(0, dragDepthRef.current - 1); if (!dragDepthRef.current) setDraggingFiles(false); }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); dragDepthRef.current = 0; setDraggingFiles(false); void addFiles([...event.dataTransfer.files]); }}>
       <AnimatePresence initial={false} onExitComplete={flushPreviewRevokes}>
         {attachments.length > 0 && <motion.div key="attachments" {...stylex.props(styles.attachments)} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 82 }} exit={{ opacity: 0, height: 0 }} transition={{ duration: .18 }}>
           <AnimatePresence initial={false} onExitComplete={flushPreviewRevokes}>{attachments.map(attachment => <motion.div layout key={attachment.key} {...stylex.props(styles.attachment)} initial={{ opacity: 0, scale: .86, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .84, y: -6 }} transition={{ duration: .18, ease: [0.22, 1, 0.36, 1] }}>
@@ -195,7 +193,7 @@ export function Composer({ chat, onBrowser, draft, setDraft, revision, notify, t
           </motion.div>)}</AnimatePresence>
         </motion.div>}
       </AnimatePresence>
-      <textarea ref={input} id="draft" aria-label="Message" placeholder={chat.authError ? 'Connect in Settings' : chat.isRunning ? 'Queue a follow-up' : (chat.sessionId ? 'Reply' : 'How can I help?') + (showsEnterHint ? '  ·  Enter to send, Shift+Enter for a new line' : '')} rows={1} value={draft} disabled={!chat.isReady || chat.isOpening || !!chat.authError} {...stylex.props(styles.input, isExpanded && styles.expandedInput)} onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onPaste={event => { const files = [...event.clipboardData.files]; if (files.length) { event.preventDefault(); void addFiles(files); } }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { event.preventDefault(); void submit(); } }} />
+      <textarea ref={input} id="draft" aria-label="Message" placeholder={chat.authError ? 'Connect in Settings' : chat.isRunning ? 'Queue a follow-up' : (chat.sessionId ? 'Reply' : 'How can I help?') + (showsEnterHint ? '  ·  Enter to send, Shift+Enter for a new line' : '')} rows={1} value={draft} disabled={!chat.isReady || chat.isOpening || !!chat.authError} {...stylex.props(styles.input)} onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onPaste={event => { const files = [...event.clipboardData.files]; if (files.length) { event.preventDefault(); void addFiles(files); } }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { event.preventDefault(); void submit(); } }} />
       <div {...stylex.props(styles.submitActions)}>{chat.isRunning && !hasInput
         ? <motion.button key="stop" type="button" aria-label={chat.isStopping ? 'Stopping response' : 'Stop response'} title="Stop response" disabled={chat.isStopping} aria-busy={chat.isStopping} whileTap={shouldReduceMotion ? undefined : { scale: .88 }} {...stylex.props(styles.stop)} onPointerDown={event => { isTouchSubmissionRef.current = false; if (event.pointerType === 'touch') event.preventDefault(); }} onClick={event => { if (event.detail === 0 || !isTouchSubmissionRef.current) void chat.abort(); }}><Square size={11} fill="currentColor" /><span aria-hidden="true">Stop</span></motion.button>
         : <motion.button key="send" type="submit" id="send" aria-label={submitLabel} title={submitLabel} disabled={!canSubmit} whileTap={shouldReduceMotion ? undefined : { scale: .88 }} {...stylex.props(styles.send, canSubmit && styles.sendReady, shouldQueue && hasDraftContent && styles.sendLabeled)} onPointerDown={event => { isTouchSubmissionRef.current = event.pointerType === 'touch'; event.preventDefault(); if (isTouchSubmissionRef.current) void submit(); }} onClick={event => { if (isTouchSubmissionRef.current && event.detail > 0) event.preventDefault(); }}>{shouldQueue && hasDraftContent ? <><ArrowUp size={16} strokeWidth={2.2} /><span aria-hidden="true">{chat.isRunning && followUpBehavior === 'steer' ? 'Steer' : 'Queue'}</span></> : <ArrowUp size={18} strokeWidth={2.2} />}</motion.button>}</div>
@@ -230,13 +228,10 @@ async function resizeImage(file: File) {
 
 const styles = stylex.create({
   footer: { position: 'absolute', bottom: 0, left: 0, width: '100%', zIndex: 3, pointerEvents: 'none', padding: '6px max(24px, env(safe-area-inset-right)) var(--composer-bottom-padding, max(10px, env(safe-area-inset-bottom))) max(24px, env(safe-area-inset-left))', background: 'linear-gradient(to bottom, transparent, var(--canvas) 18px)', '@media (max-width: 375px)': { paddingLeft: 14, paddingRight: 14 } },
-  expandedFooter: { paddingLeft: 'max(14px, env(safe-area-inset-left))', paddingRight: 'max(14px, env(safe-area-inset-right))' },
   tools: { display: 'flex', alignItems: 'center', gap: 2, width: '100%', maxWidth: 736, margin: '6px auto 0', minWidth: 0, pointerEvents: 'auto', color: tokens.muted },
   toolSpacer: { flex: 1 },
   composer: { position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'end', gap: 8, width: '100%', maxWidth: 736, margin: '0 auto', borderRadius: radius.xl, backgroundColor: tokens.input, boxShadow: elevation.input, padding: '8px 8px 8px 16px', minWidth: 0, pointerEvents: 'auto' },
-  expandedComposer: { padding: '10px 8px 8px 16px' },
   input: { display: 'block', width: '100%', resize: 'none', borderWidth: 0, backgroundColor: 'transparent', color: tokens.text, fontSize: '.9375rem', lineHeight: 1.5, minHeight: COMPACT_DRAFT_HEIGHT, maxHeight: MAX_DRAFT_HEIGHT, overflowY: 'auto', overflowWrap: 'anywhere', padding: '4px 0', alignSelf: 'center', '::placeholder': { color: tokens.faint } },
-  expandedInput: { minHeight: 44, padding: '4px 0 8px' },
   browser: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 32, padding: '0 8px', borderWidth: 0, borderRadius: radius.sm, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.muted, fontSize: '0.8125rem', fontWeight: 450, pointerEvents: 'auto', '@media (pointer: coarse)': { minHeight: 40 } },
   submitActions: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 },
   stop: { height: 32, minWidth: 32, padding: '0 12px', borderRadius: radius.pill, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 0, backgroundColor: tokens.primary, color: tokens.primaryForeground, fontSize: '.8125rem', fontWeight: 500, flexShrink: 0 },
