@@ -337,7 +337,7 @@ const styles = stylex.create({
   turnList: { display: 'flex', flexDirection: 'column', maxHeight: '55svh', overflowY: 'auto', gap: 4 },
   turnButton: { textAlign: 'left', padding: '10px 12px', borderWidth: 0, borderRadius: radius.md, backgroundColor: { default: 'transparent', ':hover': tokens.hover }, color: tokens.text, fontSize: '.875rem', lineHeight: 1.45, overflowWrap: 'anywhere', cursor: 'pointer' },
   messages: { height: '100%', width: '100%', minWidth: 0 },
-  scroller: { overflowX: 'hidden', overflowAnchor: 'none', overscrollBehaviorY: 'contain', scrollbarWidth: 'thin' },
+  scroller: { overflowX: 'hidden', overflowAnchor: 'none', overscrollBehaviorY: 'contain' },
   row: { display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0, maxWidth: 736, margin: '0 auto', padding: '0 max(20px, env(safe-area-inset-right)) 20px max(20px, env(safe-area-inset-left))', alignItems: 'stretch' },
   activityRow: { paddingBottom: 4 },
   assistantRow: { paddingBottom: 12 },

@@ -35,6 +35,7 @@
     --shadow-popover: 0 8px 24px rgb(0 0 0 / .12), 0 2px 6px rgb(0 0 0 / .06);
     --syntax-keyword: #a626a4; --syntax-string: #36713b; --syntax-number: #855b00; --syntax-title: #205cc9;
     --status-off: #b0b0b0; --status-ok: #10a122; --status-warn: #e49c06;
+    --scrollbar-thumb: rgb(0 0 0 / .16); --scrollbar-thumb-hover: rgb(0 0 0 / .32);
     --font-code: "D2Coding", monospace; --code-line-height: 1.6;
     --font-body: "Source Serif 4", "Wanted Sans Variable", "Wanted Sans", sans-serif;
     color-scheme: light; background: var(--canvas); -webkit-text-size-adjust: 100%; font-size: var(--text-size, 100%);
@@ -50,6 +51,7 @@
     --shadow-popover: 0 8px 24px rgb(0 0 0 / .32), 0 2px 6px rgb(0 0 0 / .2);
     --syntax-keyword: #dda5df; --syntax-string: #a7d6a7; --syntax-number: #e5c07b; --syntax-title: #9ec4ff;
     --status-off: #6f6f6f; --status-ok: #72d071; --status-warn: #fbb315;
+    --scrollbar-thumb: rgb(255 255 255 / .16); --scrollbar-thumb-hover: rgb(255 255 255 / .32);
     color-scheme: dark;
   }
   /* Linear 계열 차콜 + 라벤더 (PR #1 의 토큰) */
@@ -64,6 +66,7 @@
     --shadow-popover: 0 8px 24px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .25);
     --syntax-keyword: #828fff; --syntax-string: #9ec27f; --syntax-number: #d9b06a; --syntax-title: #7fb3d5;
     --status-off: #6f6f6f; --status-ok: #30a46c; --status-warn: #d9b06a;
+    --scrollbar-thumb: #34343a; --scrollbar-thumb-hover: #4a4c55;
     color-scheme: dark;
   }
   body, button, input, textarea, select { font-family: "Wanted Sans Variable", "Wanted Sans", sans-serif; }
@@ -99,6 +102,17 @@
     article[data-message-id] button, article[data-message-id] button * { user-select: none; -webkit-user-select: none; }
   }
   ::selection { background: var(--selection); }
+  /* 스크롤바: 브라우저 기본 대신 트랙 없는 얇은 둥근 막대. Chrome 121+ 은 scrollbar-width/color 가 있으면 ::-webkit-scrollbar 를 무시하므로
+     표준 속성은 ::-webkit-scrollbar 를 모르는 브라우저(Firefox)에만 준다. */
+  ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background-color: var(--scrollbar-thumb); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; min-height: 32px; }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-hover); }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+  }
   /* 답변 서식: claude.ai 실측 문법 — 15px 본문(행간은 한글 때문에 1.6), 표는 가로줄만, 코드 r8 + 언어 이름, 인용 4px 선 */
   .markdown { font-family: var(--font-body); font-size: .9375rem; line-height: 1.65; overflow-wrap: anywhere; min-width: 0; }
   .markdown > :first-child { margin-top: 0; }
